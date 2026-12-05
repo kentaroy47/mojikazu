@@ -266,6 +266,22 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 .bar i.low{background:var(--accent)}
 .weak li .pc{font-size:12px;color:var(--ink2);width:36px;text-align:right}
 .weak li .kn{width:8.6em;font-size:12.5px;flex:none}
+/* きょうの おだい */
+.daily ul{gap:9px}
+.daily li .di{width:24px;text-align:center;font-size:17px;flex:none}
+.daily li .dm{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.daily li .dt{font-size:13px;line-height:1.35;word-break:keep-all}
+.daily li .dr{display:flex;align-items:center;gap:9px}
+.daily li .pc{width:34px}
+.daily li.done .dt{color:var(--ink3)}
+.daily li.done .pc{color:var(--good);font-weight:900}
+.daily .dbonus{margin-top:10px;padding-top:9px;border-top:2px dashed var(--line);font-size:12.5px;color:var(--ink2);display:flex;align-items:center;gap:9px;line-height:1.4;word-break:keep-all}
+.daily .dbonus.on{color:var(--good);font-weight:700}
+.dpop{position:absolute;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;pointer-events:none;background:var(--surface);border:3px solid var(--gold);color:var(--ink);border-radius:16px;padding:8px 18px;text-align:center;box-shadow:0 8px 24px #0003;white-space:nowrap}
+.dpop b{display:block;font-size:16px;font-weight:900;color:var(--accent)}
+.dpop span{display:block;font-size:12px;margin-top:2px;color:var(--ink2)}
+.dpop.show{animation:dpop 2.1s ease-out both}
+@keyframes dpop{0%{opacity:0;transform:translate(-50%,-14px)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-8px)}}
 
 .cta-row{display:flex;gap:9px;padding:0 20px calc(14px + env(safe-area-inset-bottom))}
 .cta{flex:1;min-height:60px;border-radius:var(--r-m);font-size:18px;font-weight:900;background:var(--accent);color:var(--on-accent);box-shadow:0 5px 0 #00000030;display:grid;place-items:center}
@@ -494,6 +510,7 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 </style>
 
 <div id="app">
+  <div class="dpop" id="dailyPop" hidden></div>
   <!-- ホーム -->
   <section class="screen on" id="s-home">
     <div class="home-top">
@@ -506,6 +523,9 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
         <button class="tile" id="tileEgg"></button>
         <button class="tile" id="tilePieces"></button>
       </div>
+
+      <div class="section-label">きょうの おだい</div>
+      <div class="weak daily" id="dailyBox"></div>
 
       <div class="section-label">どこへ いく？</div>
       <div class="areas">
@@ -1720,7 +1740,7 @@ function kindWeight(k) {
   return 4;                                // にがて → おおく だす
 }
 function pickKind(pool) {
-  const w = pool.map(kindWeight);
+  const w = pool.map(k => kindWeight(k) * dailyBoost(k));
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; }
   return pool[pool.length - 1];
@@ -1766,7 +1786,7 @@ const LS_KEY = 'mojikazu.poke.v1';
 const blank = () => ({ v:3, updatedAt:0, lv:1, area:'mix', habitat:'any',
   mons:{}, chain:{}, shiny:{}, days:[], runs:[], kinds:{},
   buddy:null, bond:{}, egg:{ step:0, got:0 }, pieces:0, badges:[], team:[], gymWins:{},
-  sound:true, rounds:4, hideEasy:false, adapt:true, best:{}, gymHard:false });
+  sound:true, rounds:4, hideEasy:false, adapt:true, best:{}, gymHard:false, daily:null });
 let S = blank();
 let dbDoc = null, syncState = '';
 
@@ -1786,6 +1806,7 @@ function load() {
   if (!S.best || typeof S.best !== 'object') S.best = {};
   if (!(S.lv >= 1 && S.lv <= LV_MAX)) S.lv = 1;
   S.gymHard = !!S.gymHard;
+  if (!S.daily || typeof S.daily !== 'object' || !Array.isArray(S.daily.m)) S.daily = null;
 }
 let pushT = null;
 function save() {
@@ -1831,6 +1852,111 @@ function streak() {
   if (!set.has(today())) d.setDate(d.getDate() - 1);
   while (set.has(dkey(d))) { n++; d.setDate(d.getDate() - 1); }
   return n;
+}
+
+/* ---- きょうの おだい ----
+   まいにち 3つ。ひづけから きまる たねで えらぶので、よみこみなおしても おなじ。
+   1つ クリアで ちずの かけら 1まい、3つ ぜんぶで たまごが 1かいぶん すすむ。
+   すすみは dailyEvent() に あつめて、あそびの なかでは 1ぎょう よぶだけに する。 */
+const DAILY_ICON = { kind:'✏️', catch:'🌿', streak:'🔥', gym:'🏅', ta:'⏱️', area:'🗺️' };
+let dRun = 0;   // いまの れんぞく せいかい（どの あそびでも つづく・ほぞん しない）
+function seedRand(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  return () => {   // mulberry32
+    h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function dailyMake(d) {
+  const r = seedRand('odai-' + d), ri = n => Math.floor(r() * n);
+  // にがてな しゅるい（せいかいりつが ひくい じゅん）から えらぶ。データが すくない ものは まんなか あつかい
+  const acc = k => { const v = S.kinds[k]; return v && v.a >= 6 ? v.c / v.a : 0.75; };
+  const kinds = uniq(poolFor('mix', S.lv)).sort((a, b) => acc(a) - acc(b)).slice(0, 6);
+  let a = 0, c = 0; Object.values(S.kinds).forEach(v => { a += v.a || 0; c += v.c || 0; });
+  const all = a >= 20 ? c / a : 0.7;
+  const best = Math.max(0, ...Object.values(S.best || {}).filter(v => typeof v === 'number'));
+  const mk = {
+    catch:  { t:'catch', n:3 },
+    streak: { t:'streak', n: all >= 0.9 ? 8 : all >= 0.75 ? 6 : 5 },
+    gym:    { t:'gym', n:1 },
+    ta:     { t:'ta', n: best ? Math.max(3, Math.floor(best * 0.8)) : 6 },
+    area:   { t:'area', n:1, a: ['kokugo','sansu','mix'][ri(3)] },
+  };
+  // 15ふんで おわる ように、ジムと たんけんの おだいは おなじ ひに ださない
+  let pairs = [['catch','streak'],['catch','ta'],['catch','area'],['streak','gym'],['streak','ta'],['streak','area'],['gym','ta'],['ta','area']];
+  if (Object.keys(S.mons).length < 3) pairs = pairs.filter(p => !p.includes('gym'));
+  const pr = pairs[ri(pairs.length)];
+  const m = [{ t:'kind', n:3, k: kinds[ri(kinds.length)] }, mk[pr[0]], mk[pr[1]]];
+  return { d, m: m.map(x => Object.assign(x, { p:0, done:false })), bonus:false };
+}
+function dailyEnsure() {
+  const d = today();
+  if (!S.daily || S.daily.d !== d || !Array.isArray(S.daily.m) || S.daily.m.length !== 3) { S.daily = dailyMake(d); save(); }
+  return S.daily;
+}
+function dailyText(m) {
+  return m.t === 'kind' ? `「${KIND[m.k] || m.k}」を ${m.n}もん せいかい`
+    : m.t === 'catch' ? `たんけんで ポケモンを ${m.n}ひき つかまえる`
+    : m.t === 'streak' ? `${m.n}もん れんぞくで せいかい`
+    : m.t === 'gym' ? 'ジムで 1かい かつ'
+    : m.t === 'ta' ? `タイムアタックで ${m.n}もん いじょう`
+    : `${AREA_NAME[m.a] || ''}の たんけんを さいごまで`;
+}
+// おだいの しゅるいは すこし でやすく する（1かいの たんけんで とどく ように）
+function dailyBoost(k) {
+  const D = S.daily;
+  return D && Array.isArray(D.m) && D.m.some(m => m.t === 'kind' && !m.done && m.k === k) && D.d === today() ? 4 : 1;
+}
+/* type: ok（data＝しゅるい）/ ng / catch / gym / ta（data＝てんすう）/ run（data＝さいごまで いった エリア） */
+function dailyEvent(type, data) {
+  const D = dailyEnsure();
+  if (type === 'ok') dRun++; else if (type === 'ng') dRun = 0;
+  const fresh = D.m.filter(m => {
+    if (m.done) return false;
+    if (m.t === 'kind' && type === 'ok' && data === m.k) m.p++;
+    else if (m.t === 'streak' && type === 'ok') m.p = Math.max(m.p, dRun);
+    else if (m.t === 'catch' && type === 'catch') m.p++;
+    else if (m.t === 'gym' && type === 'gym') m.p++;
+    else if (m.t === 'ta' && type === 'ta') m.p = Math.max(m.p, data || 0);
+    else if (m.t === 'area' && type === 'run' && data === m.a) m.p = 1;
+    if (m.p < m.n) return false;
+    m.p = m.n; m.done = true; S.pieces = Math.min(5, S.pieces + 1);
+    return true;
+  });
+  if (!fresh.length) return;
+  fresh.forEach(m => dailyPop('おだい クリア！ ちずの かけら ＋1', dailyText(m)));
+  if (!D.bonus && D.m.every(m => m.done)) {
+    D.bonus = true;
+    // つぎの finish() で かえる ところで とめる（かえるのは いつもどおり たんけんの さいご）
+    S.egg.step = Math.min(2, S.egg.step + 1);
+    dailyPop('きょうの おだい ぜんぶ クリア！', 'たまごが ぴくっと うごいた');
+  }
+  save();
+}
+/* もんだいの じゃまを しない ように、うえに ちいさく だす（かさなったら じゅんばん） */
+const dPopQ = []; let dPopT = null;
+function dailyPop(big, sm) {
+  dPopQ.push([big, sm]);
+  if (!dPopT) dailyPopNext();
+}
+function dailyPopNext() {
+  const el = $('#dailyPop'), x = dPopQ.shift();
+  if (!el || !x) { dPopT = null; if (el) el.hidden = true; return; }
+  el.innerHTML = `<b>${esc(x[0])}</b><span>${esc(x[1])}</span>`;
+  el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  beep([{ f:1047, t:0.3 }, { f:1319, t:0.38 }, { f:1568, t:0.46, d:0.3 }]);
+  dPopT = setTimeout(dailyPopNext, 2200);
+}
+function renderDaily() {
+  const D = dailyEnsure(), el = $('#dailyBox'); if (!el) return;
+  const left = D.m.filter(m => !m.done).length;
+  el.innerHTML = `<ul>${D.m.map(m => `<li class="${m.done ? 'done' : ''}"><span class="di">${m.done ? '✅' : DAILY_ICON[m.t]}</span>`
+    + `<span class="dm"><span class="dt">${esc(dailyText(m))}</span><span class="dr"><span class="bar"><i style="width:${Math.round(m.p / m.n * 100)}%"></i></span>`
+    + `<span class="pc num">${m.p}/${m.n}</span></span></span></li>`).join('')}</ul>`
+    + `<div class="dbonus${D.bonus ? ' on' : ''}"><span class="di">${D.bonus ? '🎉' : '🥚'}</span><span>${D.bonus
+      ? 'ぜんぶ クリア！ たまごが 1かいぶん すすんだよ'
+      : `1つで かけら 1まい・ぜんぶで たまごが すすむ（あと ${left}つ）`}</span></div>`;
 }
 
 /* ---------------------------------------------------------
@@ -1890,6 +2016,7 @@ function bondHearts(id) {
 }
 function renderHome() {
   $('#streakN').textContent = streak();
+  renderDaily();
   document.querySelectorAll('#lvRow .lv').forEach(b => {
     const lv = +b.dataset.lv;
     b.hidden = !!S.hideEasy && lv === 1;   // [hidden] は display:none
@@ -2080,6 +2207,7 @@ function judge(val, btn) {
   R.locked = true;
   const q = R.q, k = q.kind;
   const correct = String(val) === String(q.answer);
+  dailyEvent(correct ? 'ok' : 'ng', k);
   R.asked++;
   R.kinds[k] = R.kinds[k] || { a:0, c:0 }; R.kinds[k].a++;
   S.kinds[k] = S.kinds[k] || { a:0, c:0 }; S.kinds[k].a++;
@@ -2127,6 +2255,7 @@ function doCatch() {
     S.chain[e.baseId] = (S.chain[e.baseId] || 0) + 1;
     if (e.shiny) S.shiny[p.i] = 1;
     R.caught.push({ id:p.i, isNew: before === 0, shiny: !!e.shiny });
+    dailyEvent('catch');
     save();
     const tag = before === 0 ? '<div class="newtag">ずかんに とうろく！</div>' : '';
     banner(`<div class="art">${sprHTML(p, e.shiny)}</div>${tag}<div class="big">${p.n}を<br>つかまえた！</div>`, 1900)
@@ -2157,6 +2286,7 @@ function finish() {
   S.days = S.days.slice(-400);
   S.runs.push({ d, area:R.area, lv:R.lv, asked:R.asked, right:R.right, secs, got:R.caught.map(c => c.id) });
   S.runs = S.runs.slice(-60);
+  dailyEvent('run', R.idx >= R.roster.length ? R.area : '');
 
   R.hatched = null;
   S.egg.step++;
@@ -2773,6 +2903,7 @@ function batJudge(val, btn) {
   B.locked = true;
   const q = B.q, k = q.kind;
   const correct = String(val) === String(q.answer);
+  dailyEvent(correct ? 'ok' : 'ng', k);
   B.asked++;
   B.kinds[k] = B.kinds[k] || { a:0, c:0 }; B.kinds[k].a++;
   S.kinds[k] = S.kinds[k] || { a:0, c:0 }; S.kinds[k].a++;
@@ -2855,6 +2986,7 @@ function batEnd(win, stuck) {
     if (tierIdx(after) > tierIdx(before)) up = tierOf(after);
     // かつたびに ちずの かけらが 1まい（はじめては 2まい）
     S.pieces = Math.min(5, S.pieces + (first ? 2 : 1));
+    dailyEvent('gym');
   }
   if (first) S.badges.push(B.gi);
   save();
@@ -2938,6 +3070,7 @@ function taJudge(val, btn) {
   TA.locked = true;
   const q = TA.q, k = q.kind;
   const correct = String(val) === String(q.answer);
+  dailyEvent(correct ? 'ok' : 'ng', k);
   TA.asked++;
   TA.kinds[k] = TA.kinds[k] || { a:0, c:0 }; TA.kinds[k].a++;
   S.kinds[k] = S.kinds[k] || { a:0, c:0 }; S.kinds[k].a++;
@@ -2976,6 +3109,7 @@ function taEnd() {
   $('#taBar').style.width = '0%';
   const key = taKey(), prev = TA.startBest, isBest = TA.score > prev;
   if (isBest) S.best[key] = TA.score;
+  dailyEvent('ta', TA.score);
   if (TA.asked > 0) {
     const d = today();
     if (!S.days.includes(d)) S.days.push(d);
