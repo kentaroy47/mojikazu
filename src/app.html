@@ -177,6 +177,30 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 .hearts{display:flex;gap:5px;margin-top:5px}
 .heart{width:14px;height:14px;border-radius:50%;background:var(--sunk);border:2px solid var(--line2)}
 .heart.full{background:var(--good);border-color:var(--good)}
+/* ぬし：ひとまわり おおきく、オーラで ひかる */
+.mon-wrap.nushi{width:clamp(120px,25vh,170px);height:clamp(120px,25vh,170px)}
+.mon-wrap.nushi::before{content:'';position:absolute;inset:-10%;border-radius:50%;background:radial-gradient(circle,#FFB43Acc 0%,#FF7A3A55 42%,#FF7A3A00 70%);animation:aura 1.8s ease-in-out infinite}
+.mon-wrap.nushi img{position:relative;filter:drop-shadow(0 0 7px #FF9A2Ecc)}
+.mon-wrap.nushi.caught::before{animation:none;opacity:0;transition:opacity .4s}
+@keyframes aura{0%,100%{transform:scale(.92);opacity:.75}50%{transform:scale(1.06);opacity:1}}
+.nushi-tag{background:#C2410C;color:#fff;font-size:10px;padding:2px 8px;border-radius:99px;letter-spacing:.08em}
+.newtag.nu{background:#C2410C;color:#fff}
+.banner.nushi .art::before{content:'';position:absolute;inset:-12%;border-radius:50%;background:radial-gradient(circle,#FFB43Acc 0%,#FF7A3A55 42%,#FF7A3A00 70%);animation:aura 1.8s ease-in-out infinite}
+.banner.nushi .art img{position:relative;filter:drop-shadow(0 0 9px #FF9A2Ecc)}
+.banner.kira .art img{animation:kira 1.1s ease-out}
+@keyframes kira{0%{filter:brightness(2.6)}35%{filter:brightness(1.6) saturate(1.6)}100%{filter:none}}
+/* れんぞく せいかい と もらえる ボール */
+.ballst{position:absolute;left:8px;top:2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9.5px;font-weight:700;color:var(--ink2);white-space:nowrap;z-index:2}
+.ballst .fire{color:#E2532E;font-weight:900;font-size:15px;line-height:1.1}
+.ballst .bn{display:flex;flex-direction:column;align-items:center;gap:1px;background:var(--surface);border:2px solid var(--line);border-radius:10px;padding:3px 5px 2px}
+.ballst .mini-ball{width:22px;height:22px}
+.ballst.up{animation:pop .35s ease-out}
+@media (min-width:600px){ .ballst{left:calc(50% - 240px);font-size:11px} }
+.mini-ball{width:16px;height:16px;flex:none;display:inline-block}
+.mini-ball svg{width:100%;height:100%;display:block}
+.balls-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-size:13px}
+.balls-row span{display:flex;align-items:center;gap:5px}
+.balls-row .mini-ball{width:22px;height:22px}
 
 .qbox{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 18px;gap:7px;text-align:center}
 .q-kind{font-size:11px;letter-spacing:.14em;color:var(--ink3)}
@@ -491,6 +515,7 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 }
 @media (min-height:760px){
   .mon-wrap{width:clamp(132px,24vh,178px);height:clamp(132px,24vh,178px)}
+  .mon-wrap.nushi{width:clamp(150px,25vh,200px);height:clamp(150px,25vh,200px)}
   .ans{min-height:72px}
   .pad .k{min-height:62px}
   .buddy{width:66px;height:66px}
@@ -498,6 +523,7 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 @media (max-height:640px){
   .stage{padding-top:0}
   .mon-wrap{width:88px;height:88px}
+  .mon-wrap.nushi{width:104px;height:104px}
   .mon-name,.hearts{margin-top:0}
   .buddy{width:44px;height:44px}
   .ans{min-height:52px;font-size:18px}
@@ -596,6 +622,7 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
         <div class="mon-name"><span id="monName"></span><span id="monType"></span></div>
         <div class="hearts" id="hearts"></div>
       </div>
+      <div class="ballst" id="ballSt"></div>
     </div>
     <div class="qbox" id="qbox"></div>
     <div class="answers" id="answers"></div>
@@ -789,6 +816,20 @@ const BALL_SVG = `<svg viewBox="0 0 100 100" aria-hidden="true">
   <rect x="5" y="44" width="90" height="12" fill="#17232B"/>
   <circle cx="50" cy="50" r="15" fill="#FFF" stroke="#17232B" stroke-width="6"/>
   <circle cx="50" cy="50" r="6" fill="#D7E0E5" stroke="#17232B" stroke-width="3"/></svg>`;
+/* れんぞく せいかいで もらえる ボール */
+const ballMake = (top, marks) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+  <circle cx="50" cy="50" r="45" fill="#F4F6F6" stroke="#17232B" stroke-width="6"/>
+  <path d="M5 50a45 45 0 0 1 90 0Z" fill="${top}"/>${marks}
+  <rect x="5" y="44" width="90" height="12" fill="#17232B"/>
+  <circle cx="50" cy="50" r="15" fill="#FFF" stroke="#17232B" stroke-width="6"/>
+  <circle cx="50" cy="50" r="6" fill="#D7E0E5" stroke="#17232B" stroke-width="3"/></svg>`;
+const BALLS = {
+  mon:   { n:'モンスターボール', svg:BALL_SVG },
+  super: { n:'スーパーボール', svg:ballMake('#2F6FD6',
+    '<path d="M14 42 Q17 25 32 15 L39 23 Q27 31 25 42 Z M86 42 Q83 25 68 15 L61 23 Q73 31 75 42 Z" fill="#E23B34"/>') },
+  hyper: { n:'ハイパーボール', svg:ballMake('#262A2E',
+    '<path d="M23 44 L23 14 Q29 10 36 7.5 L36 44 Z M77 44 L77 14 Q71 10 64 7.5 L64 44 Z" fill="#F6C21C"/>') },
+};
 
 function eggSVG(step) {
   const cracks = [
@@ -2055,8 +2096,25 @@ function renderHome() {
 /* ---------------------------------------------------------
    6. たんけん
    --------------------------------------------------------- */
-const HP = 5;
+const HP = 5, NUSHI_HP = 8;
 let R = null, clockT = null, entry = '';
+const hpOf = e => e.boss ? NUSHI_HP : HP;
+/* ぬし：さいごの あいては ひとつ さきの しんかの すがたで でる */
+function makeNushi(enc) {
+  enc.boss = true;
+  enc.norm = enc.p.i;
+  if (!enc.legend && enc.p.e && enc.p.e.length) { const nx = MON[chooseEvo(enc.p.e)]; if (nx) enc.p = nx; }
+}
+/* いまの あいてで まちがいなし → ハイパー、3れんぞく いじょう → スーパー */
+const ballKind = () => !R.miss ? 'hyper' : R.streak >= 3 ? 'super' : 'mon';
+function drawStreak(pop) {
+  const el = $('#ballSt'); if (!el || !R) return;
+  const k = ballKind();
+  el.innerHTML = (R.streak ? `<span class="fire">🔥${R.streak}</span>` : '')
+    + `<span class="bn"><span class="mini-ball">${BALLS[k].svg}</span>${BALLS[k].n}</span>`;
+  el.classList.remove('up');
+  if (pop) { void el.offsetWidth; el.classList.add('up'); }
+}
 
 function startRun(area) {
   unlockAudio();
@@ -2069,11 +2127,13 @@ function startRun(area) {
     const enc = (legendRun && last) ? legendEncounter(used) : rollEncounter(used);
     used.add(enc.baseId); roster.push(enc);
   }
+  if (!legendRun && roster.length) makeNushi(roster[roster.length - 1]);
   if (legendRun) { S.pieces = 0; }
   save();
   entry = '';
   R = { area, lv:S.lv, roster, idx:0, hp:HP, q:null, recent:[], asked:0, right:0,
-        wrongQ:[], caught:[], evolved:[], kinds:{}, t0:Date.now(), locked:false, ended:false, legendRun };
+        wrongQ:[], caught:[], evolved:[], kinds:{}, t0:Date.now(), locked:false, ended:false, legendRun,
+        streak:0, miss:0, balls:{ mon:0, super:0, hyper:0 }, nushi:null };
   show('play');
   clearInterval(clockT);
   clockT = setInterval(() => {
@@ -2097,12 +2157,13 @@ function drawBuddy() {
 }
 function drawStage() {
   const e = cur(), p = e.p, art = $('#monArt');
-  art.className = 'mon-wrap idle';
+  art.className = 'mon-wrap idle' + (e.boss ? ' nushi' : '');
   art.innerHTML = sprHTML(p, e.shiny) + (e.shiny ? '<span class="shiny-mark">✨</span>' : '');
-  $('#monName').textContent = p.n;
+  $('#monName').innerHTML = (e.boss ? '<span class="nushi-tag">ぬし</span> ' : '') + esc(p.n);
   $('#monType').innerHTML = typeChips(p);
+  drawStreak();
   const h = $('#hearts'); h.innerHTML = '';
-  for (let i = 0; i < HP; i++) { const d = document.createElement('div'); d.className = 'heart' + (i < R.hp ? ' full' : ''); h.appendChild(d); }
+  for (let i = 0; i < hpOf(e); i++) { const d = document.createElement('div'); d.className = 'heart' + (i < R.hp ? ' full' : ''); h.appendChild(d); }
   const pi = $('#pips'); pi.innerHTML = '';
   R.roster.forEach((_, i) => { const d = document.createElement('div'); d.className = 'pip' + (i < R.idx ? ' done' : i === R.idx ? ' cur' : ''); pi.appendChild(d); });
 }
@@ -2116,18 +2177,23 @@ function banner(html, ms, cls) {
 }
 function meet() {
   const e = cur(), p = e.p;
-  R.hp = HP;
+  R.hp = hpOf(e); R.streak = 0; R.miss = 0;
   drawStage();
   $('#qbox').innerHTML = ''; $('#answers').innerHTML = '';
-  if (e.shiny || e.legend) SFX.rare();
-  const tag = e.legend ? '<div class="newtag lg">でんせつの ポケモン</div>'
-            : e.shiny ? '<div class="newtag sh">✨ いろちがい ✨</div>' : '';
-  banner(`<div class="art">${sprHTML(p, e.shiny)}</div>${tag}<div class="big">あ！ ${p.n}だ！</div><div class="sm">せいかい ${HP}かいで つかまえられるよ</div>`,
-         (e.shiny || e.legend) ? 2300 : 1500).then(nextQ);
+  if (e.shiny || e.legend || e.boss) SFX.rare();
+  const tag = (e.boss ? '<div class="newtag nu">ぬし</div>' : '')
+            + (e.legend ? '<div class="newtag lg">でんせつの ポケモン</div>'
+            : e.shiny ? '<div class="newtag sh">✨ いろちがい ✨</div>' : '');
+  const big = e.boss ? `ぬしの ${p.n}が<br>あらわれた！` : `あ！ ${p.n}だ！`;
+  const sm = `せいかい ${R.hp}かいで つかまえられるよ` + (e.boss ? '<br>もんだいも すこし むずかしいよ' : '');
+  banner(`<div class="art">${sprHTML(p, e.shiny)}</div>${tag}<div class="big">${big}</div><div class="sm">${sm}</div>`,
+         (e.shiny || e.legend || e.boss) ? 2300 : 1500, e.boss ? 'nushi' : '').then(nextQ);
 }
 function nextQ() {
   if (R.ended) return;
-  const q = (R.hp === 1 && R.wrongQ.length && rnd(2)) ? R.wrongQ.shift() : makeQ(R.area, R.lv, R.recent);
+  // ぬしの ときは ひとつ うえの むずかしさ
+  const lv = cur().boss ? Math.min(LV_MAX, R.lv + 1) : R.lv;
+  const q = (R.hp === 1 && R.wrongQ.length && rnd(2)) ? R.wrongQ.shift() : makeQ(R.area, lv, R.recent);
   R.q = q; R.recent.push(q.kind); if (R.recent.length > 4) R.recent.shift();
   R.locked = false;
   renderQ(q);
@@ -2222,6 +2288,7 @@ function judge(val, btn) {
 
   if (correct) {
     R.right++; R.kinds[k].c++; S.kinds[k].c++;
+    R.streak++; drawStreak(true);
     if (S.buddy) { S.bond[S.buddy] = (S.bond[S.buddy] || 0) + 1;
       const be = $('#buddyArt'); be.classList.remove('cheer'); void be.offsetWidth; be.classList.add('cheer'); }
     SFX.ok(); toast(S.buddy ? pick(CHEER) : 'せいかい！', true);
@@ -2236,6 +2303,7 @@ function judge(val, btn) {
     setTimeout(() => { if (R.hp <= 0) doCatch(); else nextQ(); }, 900);
   } else {
     SFX.ng(); toast('おしいっ', false);
+    R.streak = 0; R.miss++; drawStreak(true);
     if (btn) {
       btn.classList.add('ng');
       document.querySelectorAll('#answers .ans').forEach(b => {
@@ -2249,11 +2317,21 @@ function judge(val, btn) {
 }
 function doCatch() {
   const e = cur(), p = e.p, art = $('#monArt');
+  const kind = ballKind();
+  R.balls[kind]++;
   SFX.throw_();
   const ball = document.createElement('div');
-  ball.className = 'ball go'; ball.innerHTML = BALL_SVG;
+  ball.className = 'ball go'; ball.innerHTML = BALLS[kind].svg;
   art.appendChild(ball);
   setTimeout(() => { art.classList.remove('idle'); art.classList.add('caught'); }, 300);
+
+  // つかまえた ときの いろちがい ボーナス：ぬし 1/8、スーパー 1/20、ハイパー 1/10
+  let kira = false;
+  if (!e.shiny && ((e.boss && rnd(8) === 0) || (kind === 'super' && rnd(20) === 0) || (kind === 'hyper' && rnd(10) === 0))) {
+    e.shiny = true; kira = true;
+  }
+  const bond = kind === 'hyper' ? 2 : kind === 'super' ? 1 : 0;
+  const bud = S.buddy && MON[S.buddy];
 
   setTimeout(() => {
     SFX.catch_();
@@ -2261,18 +2339,31 @@ function doCatch() {
     S.mons[p.i] = before + 1;
     S.chain[e.baseId] = (S.chain[e.baseId] || 0) + 1;
     if (e.shiny) S.shiny[p.i] = 1;
-    R.caught.push({ id:p.i, isNew: before === 0, shiny: !!e.shiny });
+    if (bud && bond) S.bond[S.buddy] = (S.bond[S.buddy] || 0) + bond;
+    let piece = false;
+    if (e.boss) { piece = S.pieces < 5; S.pieces = Math.min(5, S.pieces + 1); R.nushi = { id:p.i, shiny:!!e.shiny, kira, piece }; }
+    R.caught.push({ id:p.i, isNew: before === 0, shiny: !!e.shiny, ball:kind, boss:!!e.boss });
     dailyEvent('catch');
     save();
-    const tag = before === 0 ? '<div class="newtag">ずかんに とうろく！</div>' : '';
-    banner(`<div class="art">${sprHTML(p, e.shiny)}</div>${tag}<div class="big">${p.n}を<br>つかまえた！</div>`, 1900)
+    const tag = (kira ? '<div class="newtag sh">✨ いろちがい だった！ ✨</div>' : '')
+              + (before === 0 ? '<div class="newtag">ずかんに とうろく！</div>' : '');
+    const sm = [kind !== 'mon' ? `${BALLS[kind].n}で ゲット！` : '',
+                bud && bond ? `${bud.n}との なかよし ＋${bond}` : '',
+                piece ? 'ちずの かけらを 1まい もらった！' : ''].filter(Boolean).join('<br>');
+    const kiraP = kira
+      ? (SFX.rare(), banner(`<div class="art">${sprHTML(p, true)}</div><div class="newtag sh">✨ キラッ！ ✨</div><div class="big">あれ？ ${p.n}が<br>ひかって いる！</div>`, 1700, 'kira'))
+      : Promise.resolve();
+    kiraP.then(() => banner(`<div class="art">${sprHTML(p, e.shiny)}</div>${tag}<div class="big">${e.boss ? 'ぬしの ' : ''}${p.n}を<br>つかまえた！</div>${sm ? `<div class="sm">${sm}</div>` : ''}`,
+                           sm ? 2300 : 1900))
       .then(() => {
         const next = formFor(MON[e.baseId]);
-        if (!e.legend && next.i !== p.i) {
+        // ぬしは さきの すがたで でるので、ふだんの すがた（norm）と くらべる
+        const was = MON[e.norm || p.i];
+        if (!e.legend && next.i !== was.i && next.i !== p.i) {
           SFX.evo();
           S.mons[next.i] = Math.max(S.mons[next.i] || 0, 1);
           R.evolved.push(next.i); save();
-          return banner(`<div class="art">${sprHTML(next)}</div><div class="newtag">おめでとう！</div><div class="big">${p.n}は<br>${next.n}に しんかした！</div>`, 2500, 'evo');
+          return banner(`<div class="art">${sprHTML(next)}</div><div class="newtag">おめでとう！</div><div class="big">${was.n}は<br>${next.n}に しんかした！</div>`, 2500, 'evo');
         }
       })
       .then(() => { R.idx++; if (R.idx >= R.roster.length) finish(); else meet(); });
@@ -2343,6 +2434,19 @@ function renderResult(secs) {
     .concat(R.evolved.map(id => `<div class="card" style="border-color:var(--gold)"><div class="ph">${sprHTML(MON[id])}</div><div class="n">${MON[id].n}</div></div>`))
     .concat(R.hatched ? [`<div class="card" style="border-color:var(--pink)"><div class="ph">${sprHTML(MON[R.hatched])}</div><div class="n">${MON[R.hatched].n}</div></div>`] : []);
   if (cards.length) h += `<div class="section-label" style="margin:6px 0 0">なかまに なった</div><div class="got">${cards.join('')}</div>`;
+
+  // ぬし と つかった ボール
+  if (R.nushi) {
+    const nm = MON[R.nushi.id];
+    h += `<div class="weak" style="display:flex;align-items:center;gap:12px;border-color:#C2410C">
+      <div style="width:52px;height:52px;flex:none">${sprHTML(nm, R.nushi.shiny)}</div>
+      <div style="flex:1;font-size:13.5px;line-height:1.6"><span class="nushi-tag">ぬし</span> ${nm.n}を つかまえた！
+      ${R.nushi.kira ? '<br><b style="color:var(--gold)">✨ キラッ！ いろちがい だった！</b>' : ''}
+      ${R.nushi.piece ? '<br>ごほうび：ちずの かけら ＋1まい' : ''}</div></div>`;
+  }
+  const usedBalls = Object.keys(BALLS).filter(k => R.balls && R.balls[k]);
+  if (usedBalls.length) h += `<div class="weak"><h4>つかった ボール</h4><div class="balls-row">${usedBalls.map(k =>
+    `<span><span class="mini-ball">${BALLS[k].svg}</span>${BALLS[k].n} <b class="num">×${R.balls[k]}</b></span>`).join('')}</div></div>`;
 
   if (S.buddy && MON[S.buddy]) {
     const b = MON[S.buddy];
