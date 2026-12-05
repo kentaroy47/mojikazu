@@ -487,6 +487,30 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 }
 .swbtn:active{transform:translateY(2px);box-shadow:none}
 .swbtn[disabled]{opacity:.4}
+/* ひっさつわざ と ポケモンの レベル */
+.batbtns{flex:none;align-self:center;display:flex;flex-direction:column;gap:6px}
+.swbtn.waza{background:linear-gradient(#FFA51F,#E8590C);border-color:#9C3A00;color:#fff;animation:wzpulse 1s ease-in-out infinite}
+@keyframes wzpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.spbar{display:flex;gap:3px;margin-top:4px;align-items:center}
+.spbar i{flex:1;min-width:0;max-width:20px;height:7px;border-radius:99px;background:var(--sunk);border:1px solid var(--line2)}
+.spbar i.on{background:var(--gold);border-color:#9A6A00}
+.spbar.full i{animation:spglow .7s ease-in-out infinite alternate}
+@keyframes spglow{from{filter:brightness(1)}to{filter:brightness(1.35);box-shadow:0 0 6px var(--gold)}}
+.spbar b{font-size:10px;line-height:1;flex:none}
+.lvt{font-size:11px;font-weight:900;color:var(--ink2);white-space:nowrap}
+.lvpop{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);white-space:nowrap;background:var(--gold);color:#17232B;font-size:12px;font-weight:900;padding:2px 9px;border-radius:99px;border:2px solid #9A6A00;pointer-events:none;opacity:0}
+.lvpop.show{animation:lvup 1.6s ease-out}
+@keyframes lvup{0%{opacity:0;transform:translate(-50%,8px) scale(.6)}15%{opacity:1;transform:translate(-50%,-4px) scale(1.12)}80%{opacity:1;transform:translate(-50%,-10px) scale(1)}100%{opacity:0;transform:translate(-50%,-18px)}}
+.bat-side.me .ph.sp img{animation:spcharge .75s ease-in-out}
+@keyframes spcharge{0%{transform:scale(1);filter:none}35%{transform:scale(1.18) translateY(-8px);filter:drop-shadow(0 0 10px #FFD23D) brightness(1.4)}60%{transform:translateX(30px) scale(1.12);filter:drop-shadow(0 0 14px #FFD23D) brightness(1.5)}100%{transform:none;filter:none}}
+.bat-side .ph.sphit img{animation:sphit .6s ease-out}
+@keyframes sphit{0%,100%{transform:none;filter:none}15%{transform:translateX(12px) rotate(6deg);filter:brightness(2.4)}35%{transform:translateX(-12px) rotate(-6deg);filter:brightness(.6)}55%{transform:translateX(8px);filter:brightness(2)}75%{transform:translateX(-5px)}}
+#s-bat.spfx::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:45;background:radial-gradient(circle at 70% 25%,#FFF7C2 0%,#FFD23Dcc 30%,#FF8A3D55 60%,transparent 80%);animation:spflash .7s ease-out forwards}
+@keyframes spflash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+.eff.sp{color:#E79A00;font-size:18px;animation:spname .5s cubic-bezier(.2,1.6,.5,1)}
+@keyframes spname{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+.banner .lvup{font-size:14px;font-weight:900;color:#B07E05;line-height:1.6}
+.swc .lvt{font-size:11px}
 .swpane{position:absolute;inset:0;z-index:55;display:flex;align-items:center;justify-content:center;padding:16px;background:#0009;backdrop-filter:blur(3px)}
 .swpane .card{background:var(--bg);border:4px solid var(--line2);border-radius:var(--r-l);width:100%;max-width:400px;max-height:100%;overflow-y:auto;padding:15px;box-shadow:0 14px 40px #0005;animation:appear .24s cubic-bezier(.2,1.4,.5,1)}
 .swpane .ttl{font-size:18px;font-weight:900;text-align:center}
@@ -1827,6 +1851,7 @@ const LS_KEY = 'mojikazu.poke.v1';
 const blank = () => ({ v:3, updatedAt:0, lv:1, area:'mix', habitat:'any',
   mons:{}, chain:{}, shiny:{}, days:[], runs:[], kinds:{},
   buddy:null, bond:{}, egg:{ step:0, got:0 }, pieces:0, badges:[], team:[], gymWins:{},
+  exp:{},
   sound:true, rounds:4, hideEasy:false, adapt:true, best:{}, gymHard:false, daily:null });
 let S = blank();
 let dbDoc = null, syncState = '';
@@ -1842,6 +1867,7 @@ function load() {
   if (!S.gymWins || typeof S.gymWins !== 'object') S.gymWins = {};
   // むかしの セーブは バッジ＝1かい かった あつかいに する
   S.badges.forEach(i => { if (!S.gymWins[i]) S.gymWins[i] = 1; });
+  if (!S.exp || typeof S.exp !== 'object' || Array.isArray(S.exp)) S.exp = {};
   if (S.hideEasy && S.lv < 2) S.lv = 2;
   if (typeof S.adapt !== 'boolean') S.adapt = true;
   if (!S.best || typeof S.best !== 'object') S.best = {};
@@ -2505,6 +2531,7 @@ function openSheet(id) {
     <div class="tr">${typeChips(p)}</div>
     <div class="facts">
       <div class="fact"><span class="k">つかまえた かず</span><span class="num">${owned}</span></div>
+      <div class="fact"><span class="k">レベル（ジムで あがる）</span><span class="num">Lv.${lvOf(p.i)}</span></div>
       ${S.shiny[p.i] ? '<div class="fact"><span class="k">いろちがい</span><span>✨ もって いる</span></div>' : ''}
       ${S.bond[p.i] ? `<div class="fact"><span class="k">なかよし</span><span style="color:var(--pink);letter-spacing:2px">${bondHearts(p.i)}</span></div>` : ''}
     </div>`;
@@ -2568,7 +2595,7 @@ function renderSet() {
    10. イベント
    --------------------------------------------------------- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-scr],[data-go],[data-lv],[data-c],[data-d],[data-len],[data-hab],[data-gen],[data-mon],[data-close],[data-buddy],[data-cry],[data-gym],[data-pick],[data-swopen],[data-swclose],[data-swpick],[data-ta],[data-sp],[data-lvup],[data-hard]');
+  const t = ev.target.closest('[data-scr],[data-go],[data-lv],[data-c],[data-d],[data-len],[data-hab],[data-gen],[data-mon],[data-close],[data-buddy],[data-cry],[data-gym],[data-pick],[data-swopen],[data-swclose],[data-swpick],[data-waza],[data-ta],[data-sp],[data-lvup],[data-hard]');
   if (!t) {
     if (ev.target.id === 'sheet') $('#sheet').hidden = true;
     return;
@@ -2597,6 +2624,7 @@ document.addEventListener('click', ev => {
   if (t.dataset.swopen) { if (B && !B.ended && !B.locked) openSwitch(false); return; }
   if (t.dataset.swclose) { closeSwitch(); B.locked = false; return; }
   if (t.dataset.swpick !== undefined) { pickSwitch(+t.dataset.swpick); return; }
+  if (t.dataset.waza) { batWaza(); return; }
   if (t.dataset.ta) { startTA(); return; }
 });
 $('#btnQuit').addEventListener('click', quitRun);
@@ -2724,7 +2752,20 @@ function rollFoes(gi) {
   if (pool.length < 3) pool = sameType.slice().sort((a, b) => Math.abs(a.bs - band.bs) - Math.abs(b.bs - band.bs)).slice(0, 12);
   return shuffle(pool).slice(0, g.num || 3);
 }
-const myMaxHP = p => Math.round(70 + p.bs / 7);
+/* ポケモンの レベル。ジムで たたかうと けいけんちが たまって あがる。
+   Lv2 は すぐ、Lv10 は なんかいか たたかうと、Lv30 より うえは なんしゅうかんも かかる。
+   レベルが 1 あがるごとに じぶんの HP と こうげきが 2% つよくなる（あいての こうげきは そのまま）。 */
+const LV_MAX_MON = 50;
+const EXP = { right:2, ko:5, win:10, lose:3 };
+const lvOf = id => Math.min(LV_MAX_MON, 1 + Math.floor(Math.sqrt(((S.exp && S.exp[id]) || 0) / 3)));
+const lvMult = id => 1 + 0.02 * (lvOf(id) - 1);
+/* けいけんちを たす。レベルが あがったら true */
+function addExp(id, n) {
+  const before = lvOf(id);
+  S.exp[id] = (S.exp[id] || 0) + n;
+  return lvOf(id) > before;
+}
+const myMaxHP = p => Math.round((70 + p.bs / 7) * lvMult(p.i));
 /* つよい あいて：あいての HP と こうげきを あげる。かつと 2しょうぶん かぞえる。 */
 const GYM_HARD = { hp:1.35, atk:1.3, wins:2 };
 function calcDmg(atk, def, streak, isMe) {
@@ -2733,7 +2774,8 @@ function calcDmg(atk, def, streak, isMe) {
   const base = isMe ? 20 : Math.round(21 * (B && B.hard ? GYM_HARD.atk : 1));
   const sb = isMe ? Math.min(streak, 5) * 2 : 0;
   const ratio = Math.max(0.6, Math.min(1.7, Math.sqrt(atk.bs / def.bs)));
-  return { d: Math.max(4, Math.round((base + sb) * m * ratio)), m };
+  const lm = isMe ? lvMult(atk.i) : 1;
+  return { d: Math.max(4, Math.round((base + sb) * m * ratio * lm)), m };
 }
 const ownedMons = () => PK.filter(p => S.mons[p.i]);
 
@@ -2841,7 +2883,7 @@ function renderTeam() {
     return `<button class="tp" data-pick="${p.i}" aria-pressed="${k >= 0}">${tag}
       ${k >= 0 ? `<span class="ord num">${k + 1}</span>` : ''}
       <div class="ph">${sprHTML(p, !!S.shiny[p.i])}</div>
-      <div class="n">${esc(p.n)}</div><div class="pw num">つよさ ${p.bs}</div></button>`;
+      <div class="n">${esc(p.n)}</div><div class="pw num"><span class="lvt">Lv.${lvOf(p.i)}</span> つよさ ${p.bs}</div></button>`;
   }).join('');
 }
 
@@ -2862,6 +2904,7 @@ function startBattle() {
     }),
     mi:0, fi:0, q:null, recent:[], streak:0, asked:0, right:0, kinds:{}, hard: !!S.gymHard,
     locked:false, ended:false, t0:Date.now(), dealt:0,
+    sp:0, lv0: Object.fromEntries(teamSel.map(id => [id, lvOf(id)])),
   };
   entry = '';
   show('bat');
@@ -2884,12 +2927,104 @@ function sideHTML(u, isMe) {
   if (!u) return '';
   const pct = Math.max(0, Math.round(u.hp / u.max * 100));
   const party = isMe ? B.me : B.foe;
-  return `<div class="ph" id="${isMe ? 'batMePh' : 'batFoePh'}">${sprHTML(u.p, isMe && !!S.shiny[u.p.i])}<div class="dmgpop" id="${isMe ? 'batMeDmg' : 'batFoeDmg'}"></div></div>
-    <div class="bat-info"><div class="nm">${esc(u.p.n)} ${u.p.t.map(t => `<span class="tchip" style="background:${tcol(t)}">${t}</span>`).join('')}</div>
+  return `<div class="ph" id="${isMe ? 'batMePh' : 'batFoePh'}">${sprHTML(u.p, isMe && !!S.shiny[u.p.i])}<div class="dmgpop" id="${isMe ? 'batMeDmg' : 'batFoeDmg'}"></div>${isMe ? '<div class="lvpop" id="batLvPop">レベル アップ！</div>' : ''}</div>
+    <div class="bat-info"><div class="nm">${esc(u.p.n)}${isMe ? ` <span class="lvt num">Lv.${lvOf(u.p.i)}</span>` : ''} ${u.p.t.map(t => `<span class="tchip" style="background:${tcol(t)}">${t}</span>`).join('')}</div>
       <div class="hpbar"><i class="${hpCls(u.hp, u.max)}" style="width:${pct}%"></i></div>
       <div class="hpnum">${Math.max(0, u.hp)} / ${u.max}</div>
+      ${isMe ? `<div class="spbar${B.sp >= SP_MAX ? ' full' : ''}"><b>⚡</b>${[...Array(SP_MAX)].map((_, k) => `<i class="${k < B.sp ? 'on' : ''}"></i>`).join('')}</div>` : ''}
       <div class="party">${party.map(x => `<span class="${x.hp <= 0 ? 'out' : ''}"></span>`).join('')}</div></div>`
-    + (isMe && benchList().length ? `<button class="swbtn" data-swopen="1">🔄<br>こうたい</button>` : '');
+    + (isMe ? `<div class="batbtns"><button class="swbtn waza" data-waza="1"${B.sp >= SP_MAX ? '' : ' hidden'}>⚡<br>わざ</button>`
+      + (benchList().length ? `<button class="swbtn" data-swopen="1">🔄<br>こうたい</button>` : '') + `</div>` : '');
+}
+/* ---- ひっさつわざ ----
+   せいかいで ゲージが 1 たまり、まちがえると 1 へる。5 たまると つかえる。
+   もんだいを とかずに すぐ こうげき（ダメージ 2.5ばい）。いまの もんだいは そのまま のこる。 */
+const SP_MAX = 5, SP_POW = 2.5;
+const WAZA = {
+  'ノーマル':'はかいこうせん', 'ほのお':'だいもんじ', 'みず':'ハイドロポンプ', 'でんき':'10まんボルト',
+  'くさ':'ソーラービーム', 'こおり':'ふぶき', 'かくとう':'ばくれつパンチ', 'どく':'ヘドロばくだん',
+  'じめん':'じしん', 'ひこう':'ブレイブバード', 'エスパー':'サイコキネシス', 'むし':'メガホーン',
+  'いわ':'ストーンエッジ', 'ゴースト':'シャドーボール', 'ドラゴン':'りゅうせいぐん', 'あく':'あくのはどう',
+  'はがね':'ラスターカノン', 'フェアリー':'ムーンフォース',
+};
+/* いちばん よく きく タイプの わざを つかう */
+function wazaOf(atk, def) {
+  let bt = atk.t[0], bm = -1;
+  atk.t.forEach(t => { const m = typeMult(t, def.t); if (m > bm) { bm = m; bt = t; } });
+  return WAZA[bt] || 'たいあたり';
+}
+/* おなじ アニメを なんども うごかす（クラスを いちど はずして つけなおす）。
+   こうげき・ひばくの クラスは のこって いると つぎの アニメが うごかないので まとめて はずす。 */
+const FX_CLS = ['atk', 'hurt', 'sp', 'sphit'];
+function replayFx(el, cls) {
+  if (!el) return;
+  el.classList.remove(...(FX_CLS.includes(cls) ? FX_CLS : [cls])); void el.offsetWidth; el.classList.add(cls);
+}
+function batSp() {
+  const root = $('#batMe'); if (!root || !B) return;
+  const bar = root.querySelector('.spbar');
+  if (bar) {
+    [...bar.querySelectorAll('i')].forEach((s, k) => { s.className = k < B.sp ? 'on' : ''; });
+    bar.classList.toggle('full', B.sp >= SP_MAX);
+  }
+  const w = root.querySelector('.waza'); if (w) w.hidden = B.sp < SP_MAX;
+}
+function batWaza() {
+  if (!B || B.ended || B.locked || B.sp < SP_MAX) return;
+  B.locked = true; B.sp = 0; batSp();
+  const me = B.me[B.mi], foe = B.foe[B.fi];
+  const { d: d0, m } = calcDmg(me.p, foe.p, B.streak, true);
+  const d = Math.round(d0 * SP_POW);
+  foe.hp = Math.max(0, foe.hp - d);
+  B.dealt += d;
+  const name = wazaOf(me.p, foe.p);
+  SFX.rare();
+  replayFx($('#batMePh'), 'sp');
+  $('#batEff').className = 'eff sp';
+  $('#batEff').textContent = `${me.p.n}の ${name}！`;
+  setTimeout(() => {
+    if (!B || B.ended) return;
+    replayFx($('#s-bat'), 'spfx');
+    batHP();
+    replayFx($('#batFoePh'), 'sphit');
+    popDmg('#batFoeDmg', '-' + d);
+    const msg = effMsg(m);
+    if (msg) { $('#batEff').className = 'eff sp ' + effCls(m); $('#batEff').textContent = `${name}！ ${msg}`; }
+    if (m >= 2) SFX.evo(); else SFX.ok();
+  }, 450);
+  setTimeout(() => {
+    if (!B || B.ended) return;
+    $('#s-bat').classList.remove('spfx');
+    // たおしたら いつもの ながれ。たおせなければ おなじ もんだいに もどる。
+    if (foe.hp <= 0) batFoeKO();
+    else { B.locked = false; save(); }
+  }, 1400);
+}
+/* たたかって いる ポケモンに けいけんち。レベルが あがったら HP も ふえる */
+function batExp(n) {
+  const u = B.me[B.mi]; if (!u) return;
+  if (!addExp(u.p.i, n)) return;
+  const mx = myMaxHP(u.p);
+  if (u.hp > 0) u.hp += mx - u.max;
+  u.max = mx;
+  setTimeout(() => {
+    if (!B || B.ended || B.me[B.mi] !== u) return;
+    const lv = $('#batMe .lvt'); if (lv) lv.textContent = 'Lv.' + lvOf(u.p.i);
+    batHP();
+    replayFx($('#batLvPop'), 'show');
+  }, 300);
+}
+/* あいてを たおした とき（ふつうの こうげき と ひっさつわざ の りょうほうで つかう） */
+function batFoeKO() {
+  $('#batFoePh') && $('#batFoePh').classList.add('ko');
+  batExp(EXP.ko);
+  setTimeout(() => {
+    if (!B || B.ended) return;
+    B.fi++;
+    if (B.fi >= B.foe.length) return batEnd(true);
+    batDraw(); $('#batEff').textContent = '';
+    batBanner(`<div class="art">${sprHTML(B.foe[B.fi].p)}</div><div class="big">つぎは<br>${B.foe[B.fi].p.n}だ！</div>`, 1500).then(batNextQ);
+  }, 620);
 }
 /* いま だせる なかま（ひんし で なく、いま だして いない こ） */
 function benchList() {
@@ -2941,7 +3076,7 @@ function openSwitch(forced) {
       const pct = Math.round(u.hp / u.max * 100);
       return `<button class="swc" data-swpick="${i}">
         <span class="ph">${sprHTML(u.p, !!S.shiny[u.p.i])}</span>
-        <span class="tx"><span class="n">${esc(u.p.n)} ${u.p.t.map(t => `<span class="tchip" style="background:${tcol(t)}">${t}</span>`).join('')}</span>
+        <span class="tx"><span class="n">${esc(u.p.n)} <span class="lvt num">Lv.${lvOf(u.p.i)}</span> ${u.p.t.map(t => `<span class="tchip" style="background:${tcol(t)}">${t}</span>`).join('')}</span>
           <span class="hpbar" style="display:block"><i class="${hpCls(u.hp, u.max)}" style="width:${pct}%"></i></span>
           <span class="hp">HP ${u.hp} / ${u.max}</span></span>
         ${tag}</button>`;
@@ -2965,10 +3100,10 @@ function pickSwitch(i) {
   const { d, m } = calcDmg(foe.p, me.p, 0, false);
   me.hp = Math.max(0, me.hp - d);
   setTimeout(() => {
-    const fp = $('#batFoePh'); if (fp) fp.classList.add('atk');
+    replayFx($('#batFoePh'), 'atk');
     setTimeout(() => {
       batHP();
-      const ph = $('#batMePh'); if (ph) ph.classList.add('hurt');
+      replayFx($('#batMePh'), 'hurt');
       popDmg('#batMeDmg', '-' + d);
       $('#batEff').className = 'eff ' + effCls(m);
       $('#batEff').textContent = `${foe.p.n}の こうげき！ ${effMsg(m)}`;
@@ -3022,16 +3157,18 @@ function batJudge(val, btn) {
 
   if (correct) {
     B.right++; B.streak++; B.kinds[k].c++; S.kinds[k].c++;
+    B.sp = Math.min(SP_MAX, (B.sp || 0) + 1); batSp();
     SFX.ok();
     if (btn) btn.classList.add('ok'); else { const e = $('#batEntry'); if (e) e.classList.add('ok'); }
     const me = B.me[B.mi], foe = B.foe[B.fi];
     const { d, m } = calcDmg(me.p, foe.p, B.streak, true);
     foe.hp = Math.max(0, foe.hp - d);
     B.dealt += d;
-    $('#batMePh').classList.add('atk');
+    batExp(EXP.right);
+    replayFx($('#batMePh'), 'atk');
     setTimeout(() => {
       batHP();
-      const ph = $('#batFoePh'); if (ph) ph.classList.add('hurt');
+      replayFx($('#batFoePh'), 'hurt');
       popDmg('#batFoeDmg', '-' + d);
     }, 260);
     const msg = effMsg(m);
@@ -3039,18 +3176,12 @@ function batJudge(val, btn) {
     $('#batEff').textContent = msg || (B.streak >= 3 ? `${B.streak}れんぞく！` : '');
     if (m >= 2) SFX.rare();
     setTimeout(() => {
-      if (foe.hp <= 0) {
-        $('#batFoePh') && $('#batFoePh').classList.add('ko');
-        setTimeout(() => {
-          B.fi++;
-          if (B.fi >= B.foe.length) return batEnd(true);
-          batDraw(); $('#batEff').textContent = '';
-          batBanner(`<div class="art">${sprHTML(B.foe[B.fi].p)}</div><div class="big">つぎは<br>${B.foe[B.fi].p.n}だ！</div>`, 1500).then(batNextQ);
-        }, 620);
-      } else batNextQ();
+      if (foe.hp <= 0) batFoeKO();
+      else batNextQ();
     }, 1000);
   } else {
     B.streak = 0;
+    B.sp = Math.max(0, (B.sp || 0) - 1); batSp();
     SFX.ng();
     if (btn) {
       btn.classList.add('ng');
@@ -3061,10 +3192,10 @@ function batJudge(val, btn) {
     const me = B.me[B.mi], foe = B.foe[B.fi];
     const { d, m } = calcDmg(foe.p, me.p, 0, false);
     me.hp = Math.max(0, me.hp - d);
-    $('#batFoePh').classList.add('atk');
+    replayFx($('#batFoePh'), 'atk');
     setTimeout(() => {
       batHP();
-      const ph = $('#batMePh'); if (ph) ph.classList.add('hurt');
+      replayFx($('#batMePh'), 'hurt');
       popDmg('#batMeDmg', '-' + d);
     }, 260);
     $('#batEff').className = 'eff ' + effCls(m);
@@ -3100,6 +3231,10 @@ function batEnd(win, stuck) {
     dailyEvent('gym');
   }
   if (first) S.badges.push(B.gi);
+  // チーム みんなに けいけんち。あがった レベルは さいごに おしえる。
+  if (B.asked > 0) B.me.forEach(u => addExp(u.p.i, win ? EXP.win : EXP.lose));
+  const lvUps = B.me.filter(u => lvOf(u.p.i) > ((B.lv0 && B.lv0[u.p.i]) || 99)).map(u => `${esc(u.p.n)}は Lv.${lvOf(u.p.i)}に なった！`);
+  const lvHTML = lvUps.length ? `<div class="lvup">${lvUps.join('<br>')}</div>` : '';
   save();
   if (win) SFX.evo(); else SFX.ng();
   const nx = nextTier(after);
@@ -3121,7 +3256,7 @@ function batEnd(win, stuck) {
     : `<div class="art">${sprHTML(B.me[0].p, !!S.shiny[B.me[0].p.i])}</div>
        <div class="big">まけちゃった…</div>
        <div class="sm">${B.right} / ${B.asked} もん せいかい<br>タイプを かえて もういちど ちょうせんしよう！</div>`;
-  batBanner(body, win ? 3200 : 3000).then(() => { show('gym'); });
+  batBanner(body + lvHTML, (win ? 3200 : 3000) + (lvUps.length ? 1200 : 0)).then(() => { show('gym'); });
 }
 function quitBattle() {
   if (!B || B.ended) { show('gym'); return; }
