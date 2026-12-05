@@ -19,7 +19,11 @@ const tpl = fs.readFileSync(path.join(ROOT, 'src', 'app.html'), 'utf8');
 const data = fs.readFileSync(path.join(__dirname, 'pokedata.js'), 'utf8').trim();
 
 if (!tpl.includes('/*__PK__*/')) { console.error('テンプレートに /*__PK__*/ がありません'); process.exit(1); }
-const fragment = tpl.replace('/*__PK__*/', () => data);
+if (!tpl.includes('/*__QD__*/')) { console.error('テンプレートに /*__QD__*/ がありません'); process.exit(1); }
+// もんだいの ことばデータ（src/qdata/*.json）を けんさして うめこむ
+const { QD, log: qdLog } = require('./qdata.js').loadQD();
+console.log('もんだいデータ: ' + qdLog.join(' / '));
+const fragment = tpl.replace('/*__PK__*/', () => data).replace('/*__QD__*/', () => 'const QD=' + JSON.stringify(QD) + ';');
 
 // --- ボタンの はいせん チェック ---
 // クリックは いちかしょの ハンドラで うけて closest() で ふりわける。

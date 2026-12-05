@@ -121,6 +121,11 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 .lv .nm{font-size:12.5px;margin-top:2px;color:var(--ink2)}
 .lv[aria-pressed="true"]{border-color:var(--accent);background:var(--surface2)}
 .lv[aria-pressed="true"] .nm{color:var(--accent)}
+.lv{padding:10px 2px}
+.lv .st,.lv .nm{display:block;white-space:nowrap}
+.lv .nm{font-size:12px}
+.lv[data-lv="4"] .st{font-size:13px;letter-spacing:0}
+.lv[data-lv="4"] .nm{color:var(--pink)}
 
 .mini-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
 .mini{background:var(--surface);border:3px solid var(--line);border-radius:var(--r-m);padding:12px 8px;text-align:center;box-shadow:var(--shadow);font-size:13.5px}
@@ -208,6 +213,14 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 .pad .k.del{font-size:18px;color:var(--ink2)}
 .entry{grid-column:1/-1;background:var(--sunk);border:3px dashed var(--line2);border-radius:16px;min-height:56px;display:grid;place-items:center;font-size:32px;font-weight:700;letter-spacing:.08em}
 .entry.empty{color:var(--ink3)}
+/* もじ ならべ（えらぶ だけでは あてずっぽうで あたる もんだい） */
+.pad.spell{grid-template-columns:1fr 1.6fr}
+.pad.spell .entry{font-size:clamp(20px,6vw,28px);letter-spacing:.04em;padding:4px 10px;line-height:1.3;text-align:center;word-break:keep-all}
+.tiles{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.tiles .tl{min-width:48px;min-height:50px;padding:5px 11px;background:var(--surface);border:3px solid var(--line);border-radius:14px;font-size:22px;font-weight:900;box-shadow:var(--shadow-lift)}
+.tiles .tl:active{transform:translateY(3px);box-shadow:0 2px 0 var(--line2)}
+.tiles .tl[disabled]{opacity:.22;box-shadow:none}
+.tiles.words .tl{font-size:17px;min-height:46px}
 .entry.ok{background:var(--good-bg);border-color:var(--good);border-style:solid;color:var(--good)}
 .entry.ng{background:var(--bad-bg);border-color:var(--bad);border-style:solid;color:var(--bad);animation:shake .3s}
 
@@ -371,6 +384,7 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 .team-bar{padding:6px 18px;display:flex;align-items:center;gap:8px}
 .team-bar .sel{flex:1;display:flex;gap:5px}
 .team-bar .sl{width:42px;height:42px;border-radius:12px;background:var(--sunk);border:2px dashed var(--line2)}
+.team-bar .chip{white-space:nowrap;flex:none}
 .team-bar .sl.on{border-style:solid;border-color:var(--accent);background:var(--surface)}
 .hintbox{margin:0 18px 6px;background:var(--surface);border:3px solid var(--line);border-radius:var(--r-m);padding:10px 13px;font-size:12.5px;color:var(--ink2);font-weight:500;line-height:1.6;box-shadow:var(--shadow)}
 .hintbox b{color:var(--ink)}
@@ -525,6 +539,7 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
         <button class="lv" data-lv="1"><span class="st">★</span><span class="nm">やさしい</span></button>
         <button class="lv" data-lv="2"><span class="st">★★</span><span class="nm">ふつう</span></button>
         <button class="lv" data-lv="3"><span class="st">★★★</span><span class="nm">つよい</span></button>
+        <button class="lv" data-lv="4"><span class="st">★★★★</span><span class="nm">ちょうせん</span></button>
       </div>
 
       <div class="section-label">みじかく あそぶ</div>
@@ -664,6 +679,7 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
     <div class="hintbox" id="teamHint"></div>
     <div class="team-bar">
       <div class="sel" id="teamSel"></div>
+      <button class="chip" id="btnHard" data-hard="1" aria-pressed="false">🔥 つよい</button>
       <button class="chip" id="btnAuto">おまかせ</button>
     </div>
     <div class="team-pick" id="teamGrid"></div>
@@ -690,6 +706,7 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 
 <script>
 /*__PK__*/
+/*__QD__*/
 </script>
 <script>
 "use strict";
@@ -840,6 +857,8 @@ const KIND = {
   aiueo:'あいうえお じゅん', jinanbanme:'なんばんめの じ', kutouten:'、と 。',
   onomato:'ようすの ことば', katakanago:'カタカナで かく ことば', nazonazo:'なぞなぞ',
   bunzukuri:'ぶんを つくる',
+  jikan:'じこくと じかん', kuku:'かけざん', nagasa:'ながさ',
+  katakaki:'カタカナを かく', teinei:'ていねいな いいかた', shugo:'しゅご・じゅつご', imi:'ことばの いみ',
 };
 
 /* ===== えを かく どうぐ ===== */
@@ -859,31 +878,114 @@ function gridSVG(items, perRow) {
   return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="え">${body}</svg>`;
 }
 
-/* --- さんすう --- */
+/* --- さんすう ---
+   lv: 1=★ 2=★★ 3=★★★ 4=★★★★（ちょうせん・2ねんせいの さきどり）
+   ★と★★は まえと おなじ。★★★から かずが おおきく なったり 2だんかいに なったりする。
+   いぜんは 38しゅるいの うち 7つしか lv を みて いなかったので、
+   ★★★に しても ほとんどの もんだいが かわらなかった。 */
 const G = {};
-G.add10 = () => { const a = 1 + rnd(8), b = 1 + rnd(9 - a); return calcQ('add10', `${a} + ${b}`, a + b); };
-G.sub10 = () => { const a = 3 + rnd(8), b = 1 + rnd(a - 1); return calcQ('sub10', `${a} - ${b}`, a - b); };
-G.make10 = () => { const t = pick([10,10,10,8,9]), a = 1 + rnd(t - 1);
-  return { kind:'make10', mode:'pad', text:`${t}は ${a}と いくつ？`, answer:t - a }; };
-G.addC = () => { let a, b; do { a = 4 + rnd(6); b = 4 + rnd(6); } while (a + b < 11 || a + b > 18); return calcQ('addC', `${a} + ${b}`, a + b); };
-G.subB = () => { const a = 11 + rnd(8); let b; do { b = 2 + rnd(8); } while (a - b < 2 || a - b > 9); return calcQ('subB', `${a} - ${b}`, a - b); };
-G.three = () => {
+const rint = (a, b) => a + rnd(b - a + 1);
+G.add10 = (lv) => {
+  if (lv >= 4) { const a = rint(21, 89), b = rint(3, 9); return calcQ('add10', `${a} + ${b}`, a + b); }
+  if (lv >= 3) { let a, b; do { a = rint(10, 18); } while (a % 10 > 8); b = 1 + rnd(9 - (a % 10));
+    return rnd(4) ? calcQ('add10', `${a} + ${b}`, a + b) : calcQ('add10', `${b} + ${a}`, a + b); }
+  const a = 1 + rnd(8), b = 1 + rnd(9 - a); return calcQ('add10', `${a} + ${b}`, a + b);
+};
+G.sub10 = (lv) => {
+  if (lv >= 4) { const a = rint(23, 95), b = rint(3, 9); return calcQ('sub10', `${a} - ${b}`, a - b); }
+  if (lv >= 3) { const a = rint(11, 19), b = rnd(3) ? 1 + rnd(a % 10) : 10; return calcQ('sub10', `${a} - ${b}`, a - b); }
+  const a = 3 + rnd(8), b = 1 + rnd(a - 1); return calcQ('sub10', `${a} - ${b}`, a - b);
+};
+G.make10 = (lv) => {
+  if (lv >= 4) { const a = rnd(3) ? 10 * rint(1, 9) : 5 * rint(1, 19);
+    return { kind:'make10', mode:'pad', text:`100は ${a}と いくつ？`, answer:100 - a }; }
+  if (lv >= 3) {
+    if (rnd(2)) { const a = rint(1, 6), b = rint(1, 7 - a);
+      return { kind:'make10', mode:'pad', text:`10は ${a}と ${b}と いくつ？`, answer:10 - a - b }; }
+    const t = rint(11, 18), a = rint(t - 9, 9);
+    return { kind:'make10', mode:'pad', text:`${t}は ${a}と いくつ？`, answer:t - a };
+  }
+  const t = pick([10,10,10,8,9]), a = 1 + rnd(t - 1);
+  return { kind:'make10', mode:'pad', text:`${t}は ${a}と いくつ？`, answer:t - a };
+};
+G.addC = (lv) => {
+  let a, b;
+  if (lv >= 4) { do { a = rint(14, 78); b = rint(12, 79); } while (a + b > 99 || (a % 10) + (b % 10) < 10); return calcQ('addC', `${a} + ${b}`, a + b); }
+  if (lv >= 3) { do { a = 3 + rnd(7); b = 3 + rnd(7); } while (a + b < 12); return calcQ('addC', `${a} + ${b}`, a + b); }
+  do { a = 4 + rnd(6); b = 4 + rnd(6); } while (a + b < 11 || a + b > 18); return calcQ('addC', `${a} + ${b}`, a + b);
+};
+G.subB = (lv) => {
+  let a, b;
+  if (lv >= 4) { do { a = rint(31, 95); b = rint(12, a - 8); } while (b % 10 <= a % 10 || a - b < 5); return calcQ('subB', `${a} - ${b}`, a - b); }
+  if (lv >= 3) { do { a = rint(12, 18); b = rint(5, 9); } while (b <= a % 10 || a - b > 9); return calcQ('subB', `${a} - ${b}`, a - b); }
+  a = 11 + rnd(8); do { b = 2 + rnd(8); } while (a - b < 2 || a - b > 9); return calcQ('subB', `${a} - ${b}`, a - b);
+};
+G.three = (lv) => {
+  if (lv >= 4) {
+    if (rnd(2)) { const a = 10 * rint(2, 7), b = 10 * rint(1, 9 - a / 10), c = 10 * rint(1, (a + b) / 10 - 1);
+      return calcQ('three', `${a} + ${b} - ${c}`, a + b - c); }
+    const a = rint(11, 39), b = rint(11, 29), c = rint(2, 9);
+    return calcQ('three', `${a} + ${b} + ${c}`, a + b + c);
+  }
+  if (lv >= 3) {
+    const v = rnd(3);
+    if (v === 0) { const a = rint(4, 9), b = rint(Math.max(1, 11 - a), Math.min(9, 19 - a)), c = rint(1, 20 - a - b);
+      return calcQ('three', `${a} + ${b} + ${c}`, a + b + c); }
+    if (v === 1) { const a = rint(5, 9), b = rint(5, 9), c = rint(3, 9); return calcQ('three', `${a} + ${b} - ${c}`, a + b - c); }
+    const a = rint(11, 18), b = rint(2, 9), c = rint(1, Math.min(9, 20 - (a - b)));
+    return calcQ('three', `${a} - ${b} + ${c}`, a - b + c);
+  }
   if (rnd(2)) { const a = 1 + rnd(4), b = 1 + rnd(4), c = 1 + rnd(4); return calcQ('three', `${a} + ${b} + ${c}`, a + b + c); }
   const a = 6 + rnd(8), b = 1 + rnd(4), c = 1 + rnd(Math.min(4, a + b - 1));
   return calcQ('three', `${a} + ${b} - ${c}`, a + b - c);
 };
-G.tens = () => { const t = 1 + rnd(9), o = 1 + rnd(9);
+G.tens = (lv) => {
+  if (lv >= 4) {
+    const h = rint(1, 9), t = rnd(10), o = rnd(10), n = h * 100 + t * 10 + o, v = rnd(4);
+    if (v === 0) return { kind:'tens', mode:'pad', text:`100が ${h}こ、10が ${t}こ、1が ${o}こで いくつ？`, answer:n };
+    if (v === 1) return { kind:'tens', mode:'pad', text:`${n}は 100が なんこと、あと いくつ？`, sub:'100が なんこ？', answer:h };
+    if (v === 2) { const k = rint(11, 60); return { kind:'tens', mode:'pad', text:`10が ${k}こで いくつ？`, answer:k * 10 }; }
+    const k = 10 * rint(11, 99); return { kind:'tens', mode:'pad', text:`${k}は 10が なんこ？`, answer:k / 10 };
+  }
+  if (lv >= 3) {
+    const v = rnd(3);
+    if (v === 0) { const k = rint(10, 12); return { kind:'tens', mode:'pad', text:`10が ${k}こで いくつ？`, answer:k * 10 }; }
+    if (v === 1) { const o = rint(1, 20); return { kind:'tens', mode:'pad', text:`100と ${o}で いくつ？`, answer:100 + o }; }
+    const o = rint(1, 20); return { kind:'tens', mode:'pad', text:`${100 + o}は 100と いくつ？`, answer:o };
+  }
+  const t = 1 + rnd(9), o = 1 + rnd(9);
   return rnd(2)
     ? { kind:'tens', mode:'pad', text:`10が ${t}こと 1が ${o}こで いくつ？`, answer:t * 10 + o }
     : { kind:'tens', mode:'pad', text:`${t * 10 + o}は 10が ${t}こと 1が なんこ？`, answer:o };
 };
 G.compare = (lv) => {
-  const max = lv >= 3 ? 100 : lv === 2 ? 20 : 10;
+  if (lv >= 3) {
+    // 3つから えらぶ。くらいが にて いる かずを まぜて まちがえやすく
+    const max = lv >= 4 ? 999 : 120, lo = lv >= 4 ? 100 : 10;
+    const base = rint(lo, max);
+    const near = () => Math.max(lo, Math.min(max, base + pick([-1, 1]) * pick([1, 9, 10, 11, lv >= 4 ? 90 : 2, lv >= 4 ? 100 : 20])));
+    const set = uniq([base, near(), near(), rint(lo, max)]).slice(0, 3);
+    if (set.length < 3) return G.compare(lv);
+    const small = rnd(3) === 0;
+    return { kind:'compare', mode:'choice', text: small ? 'いちばん ちいさいのは どれ？' : 'いちばん おおきいのは どれ？', big:true,
+             choices: shuffle(set.map(String)), answer: String(small ? Math.min(...set) : Math.max(...set)) };
+  }
+  const max = lv === 2 ? 20 : 10;
   let a = rnd(max) + 1, b = rnd(max) + 1; while (a === b) b = rnd(max) + 1;
   return { kind:'compare', mode:'choice', text:'おおきいのは どっち？', big:true,
            choices: shuffle([String(a), String(b)]), answer: String(Math.max(a, b)) };
 };
-G.order = () => {
+G.order = (lv) => {
+  if (lv >= 3) {
+    const step = lv >= 4 ? pick([5, 10, 50, 100]) : pick([1, 2, 5, 10]);
+    const top = lv >= 4 ? 1000 : 120, dir = rnd(3) === 0 ? -1 : 1;
+    const st = step * rint(lv >= 4 ? 2 : 1, Math.floor(top / step) - 4);
+    const seq = [0,1,2,3,4].map(i => st + dir * step * i);
+    if (seq.some(n => n < 0 || n > top)) return G.order(lv);
+    const hole = rnd(5);
+    return { kind:'order', mode:'pad', text:'□に はいる かずは？',
+             sub: seq.map((n, i) => i === hole ? '□' : n).join(' , '), answer: seq[hole] };
+  }
   const st = 1 + rnd(14), step = rnd(3) === 0 ? 2 : 1, dir = rnd(4) === 0 ? -1 : 1;
   const seq = [0,1,2,3].map(i => st + dir * step * i);
   if (seq.some(n => n < 0)) return G.order();
@@ -897,12 +999,31 @@ G.clock = (lv) => {
   const wrong = uniq(shuffle([`${(h % 12) + 1}じ`, `${((h + 10) % 12) + 1}じ`, `${h}じはん`, `${h}じ`, `${(h % 12) + 1}じはん`]).filter(x => x !== label)).slice(0, 3);
   return { kind:'clock', mode:'choice', text:'なんじ？', art: clockSVG(h, half ? 30 : 0), choices: shuffle([label, ...wrong]), answer:label };
 };
-G.fun5 = () => {
-  const h = 1 + rnd(12), m = pick([5,10,15,20,25,35,40,45,50,55]);
-  const label = `${h}じ${m}ふん`;
-  const wrong = uniq([`${h}じ${pick([5,10,15,20,25,35,40,45,50,55].filter(x => x !== m))}ふん`,
-                      `${(h % 12) + 1}じ${m}ふん`, `${h}じ${60 - m}ふん`].filter(x => x !== label)).slice(0, 3);
+const hm = (h, m) => m ? `${h}じ${m}ふん` : `${h}じ`;
+G.fun5 = (lv) => {
+  const h = 1 + rnd(12);
+  // ★★★からは 1ぷん きざみ
+  const m = lv >= 3 && rnd(3) ? pick([...Array(59)].map((_, i) => i + 1).filter(x => x % 5)) : pick([5,10,15,20,25,35,40,45,50,55]);
+  const label = hm(h, m);
+  const cand = [hm(h, m <= 54 ? m + 5 : m - 5), hm((h % 12) + 1, m), hm(h, 60 - m === m ? (m + 10) % 60 : 60 - m), hm(h, m > 1 ? m - 1 : m + 1), hm(((h + 10) % 12) + 1, m)];
+  const wrong = uniq(cand.filter(x => x !== label)).slice(0, 3);
   return { kind:'fun5', mode:'choice', text:'なんじ なんふん？', art: clockSVG(h, m), choices: shuffle([label, ...wrong]), answer:label };
+};
+/* じこくと じかん（★★★★） */
+G.jikan = () => {
+  const h = rint(1, 11), m = 5 * rnd(12);
+  if (rnd(2)) {
+    const d = pick([10, 15, 20, 25, 30, 40, 45]), back = rnd(3) === 0;
+    let t = h * 60 + m + (back ? -d : d); t = ((t % 720) + 720) % 720;
+    const H = Math.floor(t / 60) || 12, M = t % 60;
+    const label = hm(H, M);
+    const alt = (dt) => { let u = ((h * 60 + m + dt) % 720 + 720) % 720; return hm(Math.floor(u / 60) || 12, u % 60); };
+    const wrong = uniq([alt(back ? d : -d), alt(back ? -d - 10 : d + 10), alt(back ? -d + 5 : d - 5), alt(back ? -d + 60 : d + 60)].filter(x => x !== label)).slice(0, 3);
+    return { kind:'jikan', mode:'choice', text:`この とけいの ${d}ぷん ${back ? 'まえ' : 'あと'}は？`, art: clockSVG(h, m), choices: shuffle([label, ...wrong]), answer:label };
+  }
+  const d = 5 * rint(2, 11);
+  if (m + d < 60) return { kind:'jikan', mode:'pad', text:`${hm(h, m)}から ${hm(h, m + d)}まで なんぷん？`, answer:d };
+  return { kind:'jikan', mode:'pad', text:`${hm(h, m)}から ${hm(h + 1, m + d - 60)}まで なんぷん？`, answer:d };
 };
 function clockSVG(h, min) {
   let ticks = '';
@@ -910,10 +1031,17 @@ function clockSVG(h, min) {
     const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
     ticks += `<text x="${(50 + Math.cos(a) * 36).toFixed(1)}" y="${(50 + Math.sin(a) * 36 + 4.5).toFixed(1)}" font-size="12" font-family="Fredoka,sans-serif" text-anchor="middle" fill="currentColor">${i}</text>`;
   }
+  // 1ぷん きざみを よめるように めもりを つける
+  let mt = '';
+  for (let i = 0; i < 60; i++) {
+    if (i % 5 === 0) continue;
+    const a = (i / 60) * Math.PI * 2 - Math.PI / 2;
+    mt += `<line x1="${(50 + Math.cos(a) * 43).toFixed(1)}" y1="${(50 + Math.sin(a) * 43).toFixed(1)}" x2="${(50 + Math.cos(a) * 45.5).toFixed(1)}" y2="${(50 + Math.sin(a) * 45.5).toFixed(1)}" stroke="currentColor" stroke-width="1"/>`;
+  }
   const ha = ((h % 12) + min / 60) / 12 * Math.PI * 2 - Math.PI / 2;
   const ma = (min / 60) * Math.PI * 2 - Math.PI / 2;
   return `<svg viewBox="0 0 100 100" role="img" aria-label="とけい">
-    <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="4"/>${ticks}
+    <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="4"/>${mt}${ticks}
     <line x1="50" y1="50" x2="${(50 + Math.cos(ha) * 22).toFixed(1)}" y2="${(50 + Math.sin(ha) * 22).toFixed(1)}" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>
     <line x1="50" y1="50" x2="${(50 + Math.cos(ma) * 32).toFixed(1)}" y2="${(50 + Math.sin(ma) * 32).toFixed(1)}" stroke="#EF5F28" stroke-width="4.5" stroke-linecap="round"/>
     <circle cx="50" cy="50" r="4" fill="currentColor"/></svg>`;
@@ -926,7 +1054,25 @@ G.kazoeru = (lv) => {
            art: gridSVG([...Array(n)].map(() => ({ s, c })), n > 12 ? 7 : 5), answer:n };
 };
 /* なんばんめ */
-G.nanbanme = () => {
+G.nanbanme = (lv) => {
+  if (lv >= 3) {
+    const n = rint(8, 10), c = pick(ART_C);
+    if (rnd(2)) {
+      // ほしと ほしの あいだ
+      let i = rnd(n), j = rnd(n); while (Math.abs(i - j) < 2) { i = rnd(n); j = rnd(n); }
+      const items = [...Array(n)].map((_, k) => ({ s: k === i || k === j ? 'hoshi' : 'maru', c }));
+      const body = gridSVG(items, n).replace('<svg ', '<svg style="max-height:56px" ');
+      return { kind:'nanbanme', mode:'pad', text:'ほしと ほしの あいだに まるは いくつ？', art: body, answer: Math.abs(i - j) - 1 };
+    }
+    const hi = rnd(n), c2 = pick(ART_C.filter(x => x !== c));
+    const items = [...Array(n)].map((_, k) => ({ s:'shikaku', c: k === hi ? c2 : c }));
+    const body = gridSVG(items, n).replace('<svg ', '<svg style="max-height:56px" ');
+    // まえに いくつ／うしろに いくつ（なんばんめ より 1 ちいさい）
+    const front = rnd(2);
+    return { kind:'nanbanme', mode:'pad',
+             text: front ? 'いろの ちがう しかくの まえに しかくは いくつ？' : 'いろの ちがう しかくの うしろに しかくは いくつ？',
+             sub: '← こちらが まえ', art: body, answer: front ? hi : n - hi - 1 };
+  }
   const n = 5 + rnd(4), hi = rnd(n);
   const s = pick(['maru','hoshi','shikaku']), c = pick(ART_C), c2 = pick(ART_C.filter(x => x !== c));
   const items = [...Array(n)].map((_, k) => ({ s, c: k === hi ? c2 : c }));
@@ -939,62 +1085,142 @@ G.nanbanme = () => {
 };
 /* かたち */
 const SHAPE_NAME = { maru:'まる', sankaku:'さんかく', shikaku:'しかく', hoshi:'ほし' };
-G.katachi = () => {
-  const kinds = shuffle(['maru','sankaku','shikaku']).slice(0, 2 + rnd(2));
+G.katachi = (lv) => {
+  const hard = lv >= 3;
+  const kinds = hard ? shuffle(['maru','sankaku','shikaku','hoshi']).slice(0, 3 + rnd(2)) : shuffle(['maru','sankaku','shikaku']).slice(0, 2 + rnd(2));
   const items = [];
   const counts = {};
-  kinds.forEach(k => { counts[k] = 1 + rnd(4); for (let i = 0; i < counts[k]; i++) items.push({ s:k, c: pick(ART_C) }); });
+  kinds.forEach(k => { counts[k] = 1 + rnd(hard ? 6 : 4); for (let i = 0; i < counts[k]; i++) items.push({ s:k, c: pick(ART_C) }); });
+  if (hard && rnd(2)) {
+    const [a, b] = shuffle(kinds);
+    return { kind:'katachi', mode:'pad', text:`${SHAPE_NAME[a]}と ${SHAPE_NAME[b]}を あわせると いくつ？`,
+             art: gridSVG(shuffle(items), 6), answer: counts[a] + counts[b] };
+  }
   const target = pick(kinds);
   return { kind:'katachi', mode:'pad', text:`${SHAPE_NAME[target]}は いくつ？`,
-           art: gridSVG(shuffle(items), 5), answer: counts[target] };
+           art: gridSVG(shuffle(items), hard ? 6 : 5), answer: counts[target] };
 };
 /* えグラフ */
-const GRAPH_SET = [['いぬ','ねこ','とり'],['りんご','みかん','バナナ'],['あか','あお','きいろ'],['はれ','あめ','くもり'],['パン','ごはん','めん']];
-G.graph = () => {
-  const names = pick(GRAPH_SET);
-  const vals = names.map(() => 2 + rnd(6));
-  while (uniq(vals).length < names.length) vals[rnd(vals.length)] = 2 + rnd(6);
-  const cw = 56, base = 20, cell = 17, maxV = Math.max(...vals);
+const GRAPH_SET = [['いぬ','ねこ','とり','うさぎ'],['りんご','みかん','バナナ','ぶどう'],['あか','あお','きいろ','みどり'],['はれ','あめ','くもり','ゆき'],['パン','ごはん','めん','カレー'],['サッカー','やきゅう','すいえい','なわとび']];
+G.graph = (lv) => {
+  const hard = lv >= 3;
+  const names = pick(GRAPH_SET).slice(0, hard ? 4 : 3);
+  const top = hard ? 9 : 7;
+  const vals = names.map(() => 2 + rnd(top - 1));
+  while (uniq(vals).length < names.length) vals[rnd(vals.length)] = 2 + rnd(top - 1);
+  const cw = 56, base = 20, cell = hard ? 14 : 17, maxV = Math.max(...vals);
   let body = '';
   names.forEach((nm, k) => {
     for (let i = 0; i < vals[k]; i++)
       body += `<rect x="${k * cw + 12}" y="${base + (maxV - 1 - i) * cell}" width="32" height="${cell - 3}" rx="2" fill="${ART_C[k]}" stroke="#17232B" stroke-width="2"/>`;
-    body += `<text x="${k * cw + 28}" y="${base + maxV * cell + 15}" font-size="13" text-anchor="middle" fill="currentColor" font-family="'Zen Maru Gothic',sans-serif">${nm}</text>`;
+    body += `<text x="${k * cw + 28}" y="${base + maxV * cell + 15}" font-size="${nm.length > 4 ? 10 : 13}" text-anchor="middle" fill="currentColor" font-family="'Zen Maru Gothic',sans-serif">${nm}</text>`;
   });
   const w = names.length * cw, h = base + maxV * cell + 22;
   const art = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="えグラフ">${body}</svg>`;
-  const mi = vals.indexOf(maxV);
+  const mi = vals.indexOf(maxV), li = vals.indexOf(Math.min(...vals));
+  if (hard) {
+    const v = rnd(3);
+    if (v === 0) return { kind:'graph', mode:'choice', text:'いちばん すくないのは どれ？', art, choices: shuffle(names.slice()), answer:names[li] };
+    if (v === 1) { const [a, b] = shuffle([0,1,2,3]).slice(0, 2);
+      return { kind:'graph', mode:'pad', text:`${names[a]}と ${names[b]}を あわせると いくつ？`, art, answer: vals[a] + vals[b] }; }
+    const sorted = vals.slice().sort((a, b) => b - a), second = vals.indexOf(sorted[1]);
+    return { kind:'graph', mode:'choice', text:'2ばんめに おおいのは どれ？', art, choices: shuffle(names.slice()), answer:names[second] };
+  }
   if (rnd(2)) return { kind:'graph', mode:'choice', text:'いちばん おおいのは どれ？', art, choices: shuffle(names.slice()), answer:names[mi] };
-  const li = vals.indexOf(Math.min(...vals));
   return { kind:'graph', mode:'pad', text:`${names[mi]}と ${names[li]}の ちがいは いくつ？`, art, answer: maxV - Math.min(...vals) };
 };
 /* あなうめ */
 G.ana = (lv) => {
+  if (lv >= 4) {
+    const c = rint(30, 99), a = rint(11, c - 11), b = c - a, v = rnd(3);
+    if (v === 0) return { kind:'ana', mode:'pad', calc:`${a} + □ = ${c}`, answer:b, hint:'□' };
+    if (v === 1) return { kind:'ana', mode:'pad', calc:`${c} - □ = ${a}`, answer:b, hint:'□' };
+    return { kind:'ana', mode:'pad', calc:`□ - ${b} = ${a}`, answer:c, hint:'□' };
+  }
   const top = lv >= 3 ? 18 : lv === 2 ? 14 : 10;
   const c = 4 + rnd(top - 3), a = 1 + rnd(c - 1), b = c - a;
-  const v = rnd(3);
+  const v = rnd(lv >= 3 ? 4 : 3);
   if (v === 0) return { kind:'ana', mode:'pad', calc:`${a} + □ = ${c}`, answer:b, hint:'□' };
   if (v === 1) return { kind:'ana', mode:'pad', calc:`□ + ${b} = ${c}`, answer:a, hint:'□' };
-  return { kind:'ana', mode:'pad', calc:`${c} - □ = ${a}`, answer:b, hint:'□' };
+  if (v === 2) return { kind:'ana', mode:'pad', calc:`${c} - □ = ${a}`, answer:b, hint:'□' };
+  return { kind:'ana', mode:'pad', calc:`□ - ${b} = ${a}`, answer:c, hint:'□' };
 };
 /* おかね */
+const COIN = {
+  100:{ r:19, f:'#C9D0D6', fs:12 }, 50:{ r:17, f:'#DDE3E7', fs:12 }, 10:{ r:18, f:'#C98B3A', fs:14 },
+  5:{ r:16, f:'#E2B53C', fs:13 }, 1:{ r:15, f:'#D8DEE2', fs:13 },
+};
+function coinsSVG(list) {
+  let body = '', y = 0;
+  list.forEach(([v, n]) => {
+    if (!n) return;
+    const c = COIN[v];
+    for (let i = 0; i < n; i++) body += `<g transform="translate(${(i % 5) * 42},${y + Math.floor(i / 5) * 42})"><circle cx="21" cy="21" r="${c.r}" fill="${c.f}" stroke="#17232B" stroke-width="2.5"/><text x="21" y="${21 + c.fs * .4}" font-size="${c.fs}" text-anchor="middle" fill="#17232B" font-family="Fredoka,sans-serif">${v}</text></g>`;
+    y += Math.ceil(n / 5) * 42 + 6;
+  });
+  return `<svg viewBox="0 0 210 ${Math.max(42, y - 6)}" role="img" aria-label="おかね">${body}</svg>`;
+}
 G.okane = (lv) => {
-  const t = 1 + rnd(lv >= 3 ? 9 : 5), o = rnd(10);
-  let body = '';
-  for (let i = 0; i < t; i++) body += `<g transform="translate(${(i % 5) * 42},${Math.floor(i / 5) * 42})"><circle cx="21" cy="21" r="18" fill="#C98B3A" stroke="#17232B" stroke-width="2.5"/><text x="21" y="27" font-size="14" text-anchor="middle" fill="#17232B" font-family="Fredoka,sans-serif">10</text></g>`;
-  const off = Math.ceil(t / 5) * 42 + 6;
-  for (let i = 0; i < o; i++) body += `<g transform="translate(${(i % 5) * 42},${off + Math.floor(i / 5) * 42})"><circle cx="21" cy="21" r="15" fill="#D8DEE2" stroke="#17232B" stroke-width="2.5"/><text x="21" y="26" font-size="13" text-anchor="middle" fill="#17232B" font-family="Fredoka,sans-serif">1</text></g>`;
-  const h = off + Math.ceil(Math.max(o, 1) / 5) * 42;
-  return { kind:'okane', mode:'pad', text:'ぜんぶで なんえん？',
-           art:`<svg viewBox="0 0 210 ${h}" role="img" aria-label="おかね">${body}</svg>`, answer:t * 10 + o };
+  let list;
+  if (lv >= 4) list = [[100, rint(1, 4)], [50, rnd(2)], [10, rnd(5)], [5, rnd(2)], [1, rnd(5)]];
+  else if (lv >= 3) list = [[10, rint(1, 8)], [5, rnd(2)], [1, rnd(5)]];
+  else list = [[10, 1 + rnd(5)], [1, rnd(10)]];
+  const total = list.reduce((a, [v, n]) => a + v * n, 0);
+  return { kind:'okane', mode:'pad', text:'ぜんぶで なんえん？', art: coinsSVG(list), answer: total };
+};
+/* ながさ（★★★★） */
+const cmLabel = (a, b) => b ? `${a}センチ${b}ミリ` : `${a}センチ`;
+G.nagasa = () => {
+  const a = rint(2, 11), b = rnd(10), L = a * 10 + b;
+  if (rnd(3) === 0) {
+    return rnd(2)
+      ? { kind:'nagasa', mode:'pad', text:`${cmLabel(a, b)}は なんミリ？`, answer:L }
+      : { kind:'nagasa', mode:'pad', text:`${L}ミリは なんセンチ なんミリ？`, sub:'なんセンチ？（センチだけ こたえてね）', answer:a };
+  }
+  let t = '';
+  for (let i = 0; i <= 120; i++) {
+    const x = 10 + i * 2, len = i % 10 === 0 ? 13 : i % 5 === 0 ? 9 : 5;
+    t += `<line x1="${x}" y1="26" x2="${x}" y2="${26 + len}" stroke="#17232B" stroke-width="${i % 10 === 0 ? 1.4 : .8}"/>`;
+    if (i % 10 === 0) t += `<text x="${x}" y="54" font-size="9" text-anchor="middle" fill="#17232B" font-family="Fredoka,sans-serif">${i / 10}</text>`;
+  }
+  const art = `<svg viewBox="0 0 260 62" role="img" aria-label="ものさし">
+    <rect x="10" y="8" width="${L * 2}" height="13" rx="2" fill="#EF5F28" stroke="#17232B" stroke-width="2"/>
+    <rect x="4" y="25" width="252" height="34" rx="4" fill="#F7E7B4" stroke="#17232B" stroke-width="2"/>${t}</svg>`;
+  const label = cmLabel(a, b);
+  const wrong = uniq([cmLabel(a + 1, b), cmLabel(a - 1, b), cmLabel(a, (b + 5) % 10), cmLabel(b || a + 2, a % 10)].filter(x => x !== label)).slice(0, 3);
+  return { kind:'nagasa', mode:'choice', text:'テープの ながさは どれだけ？', art, choices: shuffle([label, ...wrong]), answer:label };
+};
+/* かけざん（★★★★・2〜5の だん） */
+G.kuku = () => {
+  const d = pick([2, 3, 4, 5]), n = rint(1, 9);
+  const [it, c] = pick(itemsN());
+  if (rnd(3) === 0) return { kind:'kuku', mode:'pad', text:`1つの おさらに ${it}が ${d}${c}ずつ。${n}さら ぶんで なん${c}？`, answer:d * n };
+  return { kind:'kuku', mode:'pad', calc:`${d} × ${n}`, sub:`${d}が ${n}つ ぶん`, answer:d * n };
 };
 const WORDN = [['あめ','こ'],['りんご','こ'],['どんぐり','こ'],['はな','ほん'],['くるま','だい'],['ねこ','ひき'],['さかな','ひき'],['ほん','さつ'],['シール','まい'],['たまご','こ']];
+const itemsN = () => QD.items && QD.items.length ? WORDN.concat(QD.items.filter(x => !['にん','とう','そく','はい'].includes(x[1]))) : WORDN;
 G.word = (lv) => {
-  const [n, c] = pick(WORDN), k = rnd(3);
+  const [n, c] = pick(itemsN()), k = rnd(3);
+  if (lv >= 4) {
+    if (k === 0) { const a = rint(8, 20), b = rint(3, 9), d = rint(2, Math.min(9, a + b - 1));
+      return { kind:'word', mode:'pad', text:`${n}が ${a}${c} あります。${b}${c} もらって、${d}${c} つかいました。いま なん${c}？`, answer:a + b - d }; }
+    if (k === 1) { const a = rint(15, 60), b = rint(12, 39);
+      return { kind:'word', mode:'pad', text:`${n}が ${a}${c} あります。${b}${c} ふえました。ぜんぶで なん${c}？`, answer:a + b }; }
+    const a = rint(30, 90), b = rint(11, a - 5);
+    return { kind:'word', mode:'pad', text:`${n}が ${a}${c} あります。${b}${c} へりました。のこりは なん${c}？`, answer:a - b };
+  }
+  if (lv >= 3) {
+    if (k === 0) { let a, b; do { a = rint(4, 12); b = rint(3, 9); } while (a + b < 11 || a + b > 20);
+      return { kind:'word', mode:'pad', text:`${n}が ${a}${c} あります。${b}${c} もらいました。ぜんぶで なん${c}？`, answer:a + b }; }
+    if (k === 1) { let a, b; do { a = rint(11, 18); b = rint(3, 9); } while (b <= a % 10);
+      return { kind:'word', mode:'pad', text:`${n}が ${a}${c} あります。${b}${c} つかいました。のこりは なん${c}？`, answer:a - b }; }
+    const a = rint(5, 12), d = rint(3, 8);
+    return { kind:'word', mode:'pad', text:`あかい ${n}が ${a + d}${c}、しろい ${n}が ${a}${c} あります。どちらが なん${c} おおい？`, sub:'おおい かずを こたえてね', answer:d };
+  }
   if (k === 0) { const a = 2 + rnd(6), b = 1 + rnd(lv >= 2 ? 8 : 10 - a);
     return { kind:'word', mode:'pad', text:`${n}が ${a}${c} あります。${b}${c} もらいました。ぜんぶで なん${c}？`, answer:a + b }; }
   if (k === 1) { const a = 5 + rnd(lv >= 2 ? 10 : 5), b = 1 + rnd(a - 1);
-    return { kind:'word', mode:'pad', text:`${n}が ${a}${c} あります。${b}${c} たべました。のこりは なん${c}？`, answer:a - b }; }
+    return { kind:'word', mode:'pad', text:`${n}が ${a}${c} あります。${b}${c} つかいました。のこりは なん${c}？`, answer:a - b }; }
   const a = 3 + rnd(8), d = 1 + rnd(4);
   return { kind:'word', mode:'pad', text:`あかい ${n}が ${a}${c}、しろい ${n}が ${a + d}${c} あります。しろいほうが なん${c} おおい？`, answer:d };
 };
@@ -1008,6 +1234,24 @@ function askerPoke() {
 G.onegai = (lv) => {
   const who = askerPoke(), [it, c] = pick(ONEGAI_ITEM), k = rnd(3);
   const q = { kind:'onegai', mode:'pad', asker:who };
+  if (lv >= 4) {
+    if (k === 0) { const a = rint(12, 40), b = rint(11, 30);
+      q.text = `${it}を ${a}${c} もって いるよ。${b}${c} ひろったら ぜんぶで なん${c}？`; q.answer = a + b; }
+    else if (k === 1) { const a = rint(10, 20), b = rint(2, 9), d = rint(2, 9);
+      q.text = `${it}を ${a}${c} もって いたけど、${b}${c} あげて、${d}${c} もらったよ。いま なん${c}？`; q.answer = a - b + d; }
+    else { const need = rint(30, 80), have = rint(11, need - 5);
+      q.text = `${it}が ${need}${c} ほしいんだ。いま ${have}${c} あるよ。あと なん${c} いる？`; q.answer = need - have; }
+    return q;
+  }
+  if (lv >= 3) {
+    if (k === 0) { let a, b; do { a = rint(4, 12); b = rint(3, 9); } while (a + b < 11 || a + b > 20);
+      q.text = `${it}を ${a}${c} もって いるよ。あと ${b}${c} ひろったら ぜんぶで なん${c}？`; q.answer = a + b; }
+    else if (k === 1) { let a, b; do { a = rint(11, 18); b = rint(3, 9); } while (b <= a % 10);
+      q.text = `${it}を ${a}${c} もって いたけど、${b}${c} あげちゃった。のこりは なん${c}？`; q.answer = a - b; }
+    else { const need = rint(12, 20), have = rint(3, 9);
+      q.text = `${it}が ${need}${c} ほしいんだ。いま ${have}${c} あるよ。あと なん${c} いる？`; q.answer = need - have; }
+    return q;
+  }
   if (k === 0) { const a = 2 + rnd(lv >= 2 ? 8 : 5), b = 1 + rnd(lv >= 2 ? 8 : 5);
     q.text = `${it}を ${a}${c} もって いるよ。あと ${b}${c} ひろったら ぜんぶで なん${c}？`; q.answer = a + b; }
   else if (k === 1) { const a = 5 + rnd(lv >= 2 ? 12 : 5), b = 1 + rnd(a - 1);
@@ -1018,10 +1262,40 @@ G.onegai = (lv) => {
 };
 function calcQ(kind, expr, answer) { return { kind, mode:'pad', calc:expr, answer }; }
 
-/* --- こくご --- */
+/* --- こくご ---
+   ことばの リストは ここに かいて ある ぶんに、src/qdata/*.json（QD）を たして つかう。 */
+const more = (base, extra, key) => {
+  if (!extra || !extra.length) return base;
+  const k = key || (x => typeof x === 'string' ? x : JSON.stringify(x));
+  const seen = new Set(base.map(k));
+  return base.concat(extra.filter(x => { const kk = k(x); if (seen.has(kk)) return false; seen.add(kk); return true; }));
+};
+const lazy = f => { let v; return () => v || (v = f()); };
 const DAKU = [['か','が'],['き','ぎ'],['く','ぐ'],['け','げ'],['こ','ご'],['さ','ざ'],['し','じ'],['す','ず'],['た','だ'],['ち','ぢ'],['つ','づ'],['て','で'],['と','ど'],['は','ば'],['ひ','び'],['ふ','ぶ'],['へ','べ'],['ほ','ぼ']];
 const HANDAKU = [['は','ぱ'],['ひ','ぴ'],['ふ','ぷ'],['へ','ぺ'],['ほ','ぽ']];
-G.dakuon = () => {
+/* 1もじの てんてん・まるを つけかえた ものを ぜんぶ */
+const DAKU_ALT = (() => {
+  const m = {};
+  const add = (a, b) => { (m[a] = m[a] || new Set()).add(b); (m[b] = m[b] || new Set()).add(a); };
+  DAKU.forEach(([a, b]) => add(a, b));
+  HANDAKU.forEach(([a, b]) => { add(a, b); const d = DAKU.find(x => x[0] === a)[1]; add(d, b); });
+  const out = {}; Object.keys(m).forEach(k => { out[k] = [...m[k]]; }); return out;
+})();
+const DAKU_W = ['かばん','どんぐり','ぶどう','たんぽぽ','ざりがに','とんぼ','はなび','さんぽ','すずめ','てぶくろ','かぜ','だんご','ごぼう','えんぴつ'];
+const dakuWords = lazy(() => more(DAKU_W, QD.dakuon));
+function dakuVariants(w) {
+  const out = new Set();
+  [...w].forEach((ch, i) => { (DAKU_ALT[ch] || []).forEach(r => out.add(w.slice(0, i) + r + w.slice(i + 1))); });
+  out.delete(w);
+  return [...out];
+}
+G.dakuon = (lv) => {
+  if (lv >= 3) {
+    for (let t = 0; t < 10; t++) {
+      const w = pick(dakuWords()), ng = shuffle(dakuVariants(w)).slice(0, 3);
+      if (ng.length >= 2) return { kind:'dakuon', mode:'choice', text:'ただしい かきかたは どれ？', big:true, choices: shuffle([w, ...ng]), answer:w };
+    }
+  }
   if (rnd(4) === 0) { const [a, b] = pick(HANDAKU);
     return { kind:'dakuon', mode:'choice', text:`「${a}」に まる（゜）を つけると？`, big:true,
              choices: shuffle(uniq([b, DAKU.find(d => d[0] === a)[1], a, pick(HANDAKU)[1]])).slice(0, 4), answer:b }; }
@@ -1030,28 +1304,78 @@ G.dakuon = () => {
   return { kind:'dakuon', mode:'choice', text:`「${a}」に てんてん（゛）を つけると？`, big:true, choices: shuffle([b, a, ...noise]), answer:b };
 };
 const YOUON = [['でんしゃ','でんしや'],['きゅうしょく','きゆうしよく'],['おもちゃ','おもちや'],['しゃしん','しやしん'],['きょうしつ','きようしつ'],['じてんしゃ','じてんしや'],['としょかん','としよかん'],['ちゅうしゃ','ちゆうしや'],['きゅうきゅうしゃ','きゆうきゆうしや'],['りょうり','りようり']];
-G.youon = () => { const [ok, ng] = pick(YOUON); return { kind:'youon', mode:'choice', text:'ただしい かきかたは どっち？', big:true, choices: shuffle([ok, ng]), answer:ok }; };
+const SMALL_BIG = { 'ゃ':'や','ゅ':'ゆ','ょ':'よ','っ':'つ','ャ':'ヤ','ュ':'ユ','ョ':'ヨ','ッ':'ツ' };
+/* ちいさい じを まちがえた かきかたを つくる */
+function smallVariants(w, re) {
+  const out = new Set(), idx = [...w].map((c, i) => re.test(c) ? i : -1).filter(i => i >= 0);
+  if (!idx.length) return [];
+  const big = s => [...s].map(c => SMALL_BIG[c] && re.test(c) ? SMALL_BIG[c] : c).join('');
+  out.add(big(w));                                                  // ぜんぶ おおきく
+  idx.forEach(i => out.add(w.slice(0, i) + SMALL_BIG[w[i]] + w.slice(i + 1)));  // 1つだけ おおきく
+  idx.forEach(i => out.add(w.slice(0, i) + w.slice(i + 1)));        // ぬかす
+  idx.forEach(i => { const n = w.slice(0, i) + w.slice(i + 1); const j = Math.min(n.length - 1, i + 1); if (j > 0) out.add(n.slice(0, j) + w[i] + n.slice(j)); }); // ずらす
+  if (re.test('ゃ')) {
+    // ゃゅょ の とりちがえ・「う」の あるなし
+    const sw = { 'ゃ':'ょ','ょ':'ゅ','ゅ':'ょ' };
+    idx.forEach(i => { if (sw[w[i]]) out.add(w.slice(0, i) + sw[w[i]] + w.slice(i + 1)); });
+    idx.forEach(i => { if (w[i + 1] === 'う') out.add(w.slice(0, i + 1) + w.slice(i + 2)); else if (w[i] !== 'ゃ') out.add(w.slice(0, i + 1) + 'う' + w.slice(i + 1)); });
+  } else {
+    idx.forEach(i => out.add(w.slice(0, i) + 'っ' + w.slice(i)));    // っっ
+  }
+  out.delete(w);
+  return [...out].filter(x => x.length && !/^[っゃゅょ]/.test(x));
+}
+const youonWords = lazy(() => more(YOUON.map(x => x[0]), QD.youon));
+G.youon = (lv) => {
+  if (lv >= 3) {
+    const w = pick(youonWords()), ng = shuffle(smallVariants(w, /[ゃゅょ]/)).slice(0, 3);
+    if (ng.length >= 2) return { kind:'youon', mode:'choice', text:'ただしい かきかたは どれ？', big:true, choices: shuffle([w, ...ng]), answer:w };
+  }
+  const [ok, ng] = pick(YOUON); return { kind:'youon', mode:'choice', text:'ただしい かきかたは どっち？', big:true, choices: shuffle([ok, ng]), answer:ok };
+};
 const SOKUON = [['きって','きつて'],['らっぱ','らつぱ'],['がっこう','がつこう'],['きっぷ','きつぷ'],['にっき','につき'],['まっち','まつち'],['コップ','コツプ'],['ラッコ','ラツコ'],['ざっし','ざつし'],['せっけん','せつけん']];
-G.sokuon = () => { const [ok, ng] = pick(SOKUON); return { kind:'sokuon', mode:'choice', text:'ただしい かきかたは どっち？', big:true, choices: shuffle([ok, ng]), answer:ok }; };
+const sokuonWords = lazy(() => more(SOKUON.filter(x => /っ/.test(x[0])).map(x => x[0]), QD.sokuon));
+G.sokuon = (lv) => {
+  if (lv >= 3) {
+    const w = pick(sokuonWords()), ng = shuffle(smallVariants(w, /[っ]/)).slice(0, 3);
+    if (ng.length >= 2) return { kind:'sokuon', mode:'choice', text:'ただしい かきかたは どれ？', big:true, choices: shuffle([w, ...ng]), answer:w };
+  }
+  const [ok, ng] = pick(SOKUON); return { kind:'sokuon', mode:'choice', text:'ただしい かきかたは どっち？', big:true, choices: shuffle([ok, ng]), answer:ok };
+};
 const CHOU = [['おかあさん',['おかーさん','おかさん']],['おとうさん',['おとおさん','おとーさん']],['おねえさん',['おねいさん','おねーさん']],['とけい',['とけえ','とけーい']],['せんせい',['せんせえ','せんせー']],['ぼうし',['ぼおし','ぼーし']],['おおきい',['おうきい','おーきい']],['こおり',['こうり','こーり']],['ほうき',['ほおき','ほーき']],['いもうと',['いもおと','いもーと']]];
-G.chouon = () => { const [ok, ngs] = pick(CHOU); return { kind:'chouon', mode:'choice', text:'ただしい かきかたは？', big:true, choices: shuffle([ok, ...ngs]), answer:ok }; };
+const chou4 = lazy(() => (QD.chouon || []).map(x => [x.ok, x.ng]));
+G.chouon = (lv) => {
+  if (lv >= 3 && chou4().length) { const [ok, ngs] = pick(chou4());
+    return { kind:'chouon', mode:'choice', text:'ただしい かきかたは どれ？', big:true, choices: shuffle([ok, ...ngs]), answer:ok }; }
+  const [ok, ngs] = pick(CHOU); return { kind:'chouon', mode:'choice', text:'ただしい かきかたは？', big:true, choices: shuffle([ok, ...ngs]), answer:ok };
+};
 const KATA = [['ばなな','バナナ'],['てれび','テレビ'],['ぱん','パン'],['のーと','ノート'],['ぼたん','ボタン'],['らいおん','ライオン'],['きゃべつ','キャベツ'],['ちょこれーと','チョコレート'],['ぴあの','ピアノ'],['かめら','カメラ'],['ぷーる','プール'],['ろけっと','ロケット']];
+const k2h = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const kataAll = lazy(() => more(KATA, (QD.kata || []).map(k => [k2h(k), k]), x => x[1]));
+/* にて いる じに 1もじ かえる。'一' '卜' '才' は「ー」「ト」「オ」に にせた かんじ（わざと まちがいに つかう）。 */
+const JIT = { 'バ':'パ','テ':'デ','レ':'ル','ビ':'ピ','パ':'バ','ノ':'ソ','ー':'一','ト':'卜','タ':'ダ','ン':'ソ','オ':'才','ャ':'ヤ','ョ':'ヨ','コ':'ユ','ピ':'ビ','メ':'ノ','プ':'ブ','ケ':'ク','ツ':'シ','ズ':'ヌ','ラ':'ヲ','ム':'ハ',
+  'シ':'ツ','ソ':'ン','ジ':'シ','ュ':'ユ','ペ':'ベ','ベ':'ペ','ル':'レ','ク':'ケ','ポ':'ボ','ボ':'ポ','ッ':'ツ','ワ':'ク','チ':'テ','ヌ':'ス','ス':'ヌ','ウ':'ワ','フ':'ヲ','ロ':'コ','サ':'セ','セ':'サ','キ':'モ','モ':'キ','ア':'マ','マ':'ア','ナ':'メ','ド':'ト','ダ':'タ','ガ':'カ','カ':'ガ','ゴ':'コ','グ':'ク','ブ':'プ' };
 function jitter(s) {
-  const map = { 'バ':'パ','テ':'デ','レ':'ル','ビ':'ピ','パ':'バ','ノ':'ソ','ー':'一','ト':'卜','タ':'ダ','ン':'ソ','オ':'才','ャ':'ヤ','ョ':'ヨ','コ':'ユ','ピ':'ビ','メ':'ノ','プ':'ブ','ケ':'ク','ツ':'シ','ズ':'ヌ','ラ':'ヲ','ム':'ハ' };
-  const i = rnd(s.length), ch = s[i], rep = map[ch];
+  const i = rnd(s.length), ch = s[i], rep = JIT[ch];
   if (!rep) return s.slice(0, i) + (ch === 'ー' ? 'イ' : 'ッ') + s.slice(i + 1);
   return s.slice(0, i) + rep + s.slice(i + 1);
 }
-G.kata = () => {
-  const [hira, kt] = pick(KATA);
-  if (rnd(2)) {
-    const w = uniq([jitter(kt), jitter(kt), jitter(kt)]).filter(x => x !== kt).slice(0, 3);
+G.kata = (lv) => {
+  const [hira, kt] = pick(lv >= 3 ? kataAll() : KATA);
+  if (lv >= 3 || rnd(2)) {
+    const w = uniq([...Array(8)].map(() => jitter(kt))).filter(x => x !== kt).slice(0, 3);
     const spare = shuffle(KATA.filter(k => k[1] !== kt)).map(k => k[1]);
     while (w.length < 3 && spare.length) w.push(spare.pop());
     return { kind:'kata', mode:'choice', text:`「${hira}」を かたかなで かくと？`, big:true, choices: shuffle(uniq([kt, ...w])).slice(0, 4), answer:kt };
   }
   const others = shuffle(KATA.filter(k => k[1] !== kt)).slice(0, 3).map(k => k[0]);
   return { kind:'kata', mode:'choice', text:`「${kt}」を ひらがなで かくと？`, big:true, choices: shuffle([hira, ...others]), answer:hira };
+};
+/* カタカナを かく（★★★★）: もじを ならべて こたえる */
+G.katakaki = () => {
+  const [hira, kt] = pick(kataAll().filter(x => x[1].length <= 7));
+  const extra = uniq([...kt].map(c => JIT[c]).filter(c => c && c.length === 1 && /[ァ-ヺ]/.test(c) && !kt.includes(c))).slice(0, 3);
+  return { kind:'katakaki', mode:'spell', text:`「${hira}」を カタカナで かこう`, tiles: shuffle([...kt, ...extra]), answer:kt };
 };
 const NAKAMA = [
   { g:'どうぶつ', w:['いぬ','ねこ','うさぎ','ぞう','きりん','パンダ','くま','さる'] },
@@ -1063,45 +1387,135 @@ const NAKAMA = [
   { g:'がっこうの もの', w:['えんぴつ','けしごむ','ノート','ランドセル','はさみ','のり'] },
   { g:'むし',     w:['ちょう','せみ','あり','かぶとむし','とんぼ','ばった'] },
 ];
-G.nakama = () => {
-  const g = pick(NAKAMA);
+/* おなじ なまえの グループは まとめ、2つ いじょうの グループに でて くる ことばは はずす */
+const nakamaAll = lazy(() => {
+  const m = {}, cnt = {};
+  NAKAMA.concat(QD.groups || []).forEach(g => { m[g.g] = uniq((m[g.g] || []).concat(g.w)); });
+  (QD.pairs || []).flat().forEach(g => { m['\u0000' + g.g] = g.w; });   // ペアの ことばも かさなりの けいさんに いれる
+  Object.values(m).forEach(w => w.forEach(x => { cnt[x] = (cnt[x] || 0) + 1; }));
+  return Object.keys(m).filter(k => k[0] !== '\u0000').map(g => ({ g, w: m[g].filter(x => cnt[x] === 1) })).filter(g => g.w.length >= 4);
+});
+/* いみが かさなる グループ。おなじ もんだいに いっしょに ださない */
+const CLASH = [['まちの ばしょ','おみせ'],['おかし','たべもの'],['どうぶつ','むし'],['しぜん','てんき'],['ようす','きもち'],
+  ['おてつだい','うごき'],['かぐ','かでん'],['どうぐ','がっこうの もの'],['はな','しぜん'],['どうぐ','かでん']];
+const clash = (a, b) => CLASH.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+const NAKAMA_SAFE = ['いろ','てんき','からだ','かぞく','ようび','あいさつ','きもち','かず','なきごえ'];
+G.nakama = (lv) => {
+  if (lv >= 3 && QD.pairs && QD.pairs.length) {
+    // となりの なかま（くだもの と やさい など）で まぎらわしく
+    const pr = pick(QD.pairs), [g, o] = shuffle(pr);
+    if (rnd(2)) {
+      // 「どうぶつ」と「おおきい どうぶつ」の ように りょうほう あって しまう なまえは まぜない
+      const others = shuffle(NAKAMA_SAFE.filter(x => x !== g.g && x !== o.g)).slice(0, 2);
+      return { kind:'nakama', mode:'choice', text:`${shuffle(g.w).slice(0, 3).join('・')}\nこれは なんの なかま？`, choices: shuffle([g.g, o.g, ...others]), answer:g.g };
+    }
+    return { kind:'nakama', mode:'choice', text:`「${g.g}」の なかまじゃ ないのは どれ？`, big:true, choices: shuffle([pick(o.w), ...shuffle(g.w).slice(0, 3)]), answer:null, _odd:true, _g:g };
+  }
+  const pool = lv >= 3 ? nakamaAll() : NAKAMA;
+  const g = pick(pool);
   if (rnd(2)) {
-    const others = shuffle(NAKAMA.filter(x => x.g !== g.g)).slice(0, 3).map(x => x.g);
+    const others = shuffle(pool.filter(x => x.g !== g.g && !clash(x.g, g.g))).slice(0, 3).map(x => x.g);
     return { kind:'nakama', mode:'choice', text:`${shuffle(g.w).slice(0, 3).join('・')}\nこれは なんの なかま？`, choices: shuffle([g.g, ...others]), answer:g.g };
   }
-  const odd = pick(pick(NAKAMA.filter(x => x.g !== g.g)).w);
+  const odd = pick(pick(pool.filter(x => x.g !== g.g && !clash(x.g, g.g))).w);
+  if (g.w.includes(odd)) return G.nakama(lv);
   return { kind:'nakama', mode:'choice', text:`「${g.g}」の なかまじゃ ないのは どれ？`, big:true, choices: shuffle([odd, ...shuffle(g.w).slice(0, 3)]), answer:odd };
 };
 const HANTAI = [['おおきい','ちいさい'],['たかい','ひくい'],['ながい','みじかい'],['あつい','さむい'],['はやい','おそい'],['あかるい','くらい'],['おおい','すくない'],['つよい','よわい'],['あたらしい','ふるい'],['ひろい','せまい'],['うえ','した'],['まえ','うしろ'],['みぎ','ひだり'],['あさ','よる'],['いれる','だす'],['のぼる','おりる'],['ひらく','しめる'],['たつ','すわる'],['わらう','なく'],['おす','ひく']];
-G.hantai = () => {
-  const [a, b] = pick(HANTAI), flip = rnd(2);
+/* いちど でた ことばを ふくむ くみは すてる（こたえが 1つに きまるように） */
+const pairsNoDup = (base, extra) => {
+  const used = new Set(base.flat()), out = base.slice();
+  (extra || []).forEach(p => { if (!used.has(p[0]) && !used.has(p[1])) { used.add(p[0]); used.add(p[1]); out.push(p); } });
+  return out;
+};
+const hantaiEasy = lazy(() => pairsNoDup(HANTAI, QD.hantaiEasy));
+const hantaiAll = lazy(() => pairsNoDup(hantaiEasy(), QD.hantaiHard));
+const hantaiHard = lazy(() => { const e = new Set(hantaiEasy().map(p => p[0])); return hantaiAll().filter(p => !e.has(p[0])); });
+G.hantai = (lv) => {
+  const src = lv >= 3 && hantaiHard().length ? (rnd(3) ? hantaiHard() : hantaiEasy()) : HANTAI;
+  const all = lv >= 3 ? hantaiAll() : HANTAI;
+  const [a, b] = pick(src), flip = rnd(2);
   const q = flip ? b : a, ans = flip ? a : b;
-  const noise = shuffle(HANTAI.filter(p => p[0] !== a)).slice(0, 3).map(p => rnd(2) ? p[0] : p[1]);
+  const noise = shuffle(all.filter(p => p[0] !== a)).slice(0, 3).map(p => rnd(2) ? p[0] : p[1]);
   return { kind:'hantai', mode:'choice', text:`「${q}」の はんたいは？`, big:true, choices: shuffle(uniq([ans, ...noise])).slice(0, 4), answer:ans };
 };
 const JOSHI = [['わたし◯ がっこうへ いく。','は'],['ぼく◯ ほんを よむ。','は'],['おかあさん◯ かいものに いく。','は'],['ごはん◯ たべる。','を'],['え◯ かく。','を'],['てがみ◯ かく。','を'],['みず◯ のむ。','を'],['こうえん◯ いく。','へ'],['うち◯ かえる。','へ'],['うみ◯ でかける。','へ'],['そら◯ あおい。','は'],['はな◯ みる。','を'],['がっこう◯ あるいて いく。','へ'],['いぬ◯ はしる。','は']];
-G.joshi = () => { const [s, ans] = pick(JOSHI); return { kind:'joshi', mode:'choice', text:s.replace('◯', '（　）'), big:true, choices: shuffle(['は','を','へ']), answer:ans }; };
+const joshi1 = lazy(() => more(JOSHI, QD.joshi1, x => x[0]));
+const JOSHI2_BASE = [['ぼく◯ こうえん◯ いく。','は・へ'],['わたし◯ てがみ◯ かく。','は・を'],['ねこ◯ さかな◯ たべる。','は・を'],['いもうと◯ がっこう◯ いく。','は・へ']];
+const joshi2 = lazy(() => more(JOSHI2_BASE, QD.joshi2, x => x[0]));
+G.joshi = (lv) => {
+  if (lv >= 3 && rnd(2)) {
+    const [s, ans] = pick(joshi2());
+    // 「わ・お・え」の かきまちがいも まぜる
+    const pool = ['は・を','は・へ','を・は','へ・を','を・へ','へ・は','わ・お','わ・を','は・お','わ・え','は・え'].filter(x => x !== ans);
+    return { kind:'joshi', mode:'choice', text:s.replace(/◯/g, '（　）'), choices: shuffle([ans, ...shuffle(pool).slice(0, 3)]), answer:ans };
+  }
+  const [s, ans] = pick(lv >= 3 ? joshi1() : JOSHI);
+  const ch = lv >= 3 ? shuffle(['は','を','へ', { 'は':'わ', 'を':'お', 'へ':'え' }[ans]]) : shuffle(['は','を','へ']);
+  return { kind:'joshi', mode:'choice', text:s.replace('◯', '（　）'), big:true, choices: ch, answer:ans };
+};
 const KAZOE = [['えんぴつ',['1ぽん','2ほん','3ぼん']],['はな',['1ぽん','2ほん','3ぼん']],['ジュース',['1ぽん','2ほん','3ぼん']],['かみ',['1まい','2まい','3まい']],['さかな',['1ぴき','2ひき','3びき']],['いぬ',['1ぴき','2ひき','3びき']],['ほん',['1さつ','2さつ','3さつ']],['くるま',['1だい','2だい','3だい']],['りんご',['1こ','2こ','3こ']],['とり',['1わ','2わ','3わ']],['ひと',['1にん','2にん','3にん']]];
-G.kazoe = () => {
+/* かずに よって よみが かわる じょすうし（1〜7） */
+const CNT_FORM = {
+  ほん:['','ぽん','ほん','ぼん','ほん','ほん','ぽん','ほん'], ひき:['','ぴき','ひき','びき','ひき','ひき','ぴき','ひき'],
+  はい:['','ぱい','はい','ばい','はい','はい','ぱい','はい'], そく:['','そく','そく','ぞく','そく','そく','そく','そく'],
+};
+const CNT_ALT = { ほん:['ぽん','ほん','ぼん'], ひき:['ぴき','ひき','びき'], はい:['ぱい','はい','ばい'], そく:['そく','ぞく'] };
+const cntForm = (c, n) => n + (CNT_FORM[c] ? CNT_FORM[c][n] : c);
+G.kazoe = (lv) => {
+  if (lv >= 3 && QD.counters && QD.counters.length) {
+    const { obj, c } = pick(QD.counters), n = rint(1, 7), ans = cntForm(c, n);
+    const sounds = (CNT_ALT[c] || []).map(x => n + x);
+    const otherC = shuffle(['ほん','ひき','まい','さつ','だい','こ','わ','にん','とう'].filter(x => x !== c)).map(x => cntForm(x, n));
+    const ch = uniq([ans, ...shuffle(sounds.filter(x => x !== ans)), ...otherC]).slice(0, 4);
+    return { kind:'kazoe', mode:'choice', text:`${obj}を ${n}つ かぞえると？`, big:true, choices: shuffle(ch), answer:ans };
+  }
   const [n, forms] = pick(KAZOE), i = rnd(3), ans = forms[i];
   const pool = uniq([...forms, `${i + 1}ほん`, `${i + 1}ぽん`, `${i + 1}ぼん`, `${i + 1}ひき`, `${i + 1}びき`, `${i + 1}ぴき`, `${i + 1}こ`, `${i + 1}まい`]).filter(x => x.startsWith(String(i + 1)) && x !== ans);
   return { kind:'kazoe', mode:'choice', text:`${n}を ${i + 1}つ かぞえると？`, big:true, choices: shuffle([ans, ...shuffle(pool).slice(0, 3)]), answer:ans };
 };
 const SHIRI_WORDS = ['りんご','ごりら','らっぱ','ぱんだ','だいこん','こま','まくら','らくだ','たいこ','こおり','りす','すいか','からす','すずめ','めがね','ねこ','まど','どんぐり','りぼん','さくら','くつ','つくえ','えんぴつ','とけい','いす','うさぎ','かめ','めだか','かさ','さかな','なす','たけ','けむし','しか','かに','にわとり','たぬき','きつね'];
-G.shiri = () => {
-  const w = pick(SHIRI_WORDS.filter(x => !x.endsWith('ん')));
+/* しりとりに つかえる ことば（ちいさい じ・のばす おとで おわらない もの） */
+const shiriWords = lazy(() => more(SHIRI_WORDS, (QD.nouns || []).filter(w => !/[ゃゅょっー]$/.test(w) && !/^[をんっゃゅょ]/.test(w))));
+G.shiri = (lv) => {
+  const W = lv >= 3 ? shiriWords() : SHIRI_WORDS;
+  if (lv >= 3 && rnd(2)) {
+    // まんなかを あてる:「りんご」→（　）→「らっぱ」
+    for (let t = 0; t < 30; t++) {
+      const a = pick(W.filter(x => !x.endsWith('ん')));
+      const mids = W.filter(m => m[0] === a[a.length - 1] && m !== a && !m.endsWith('ん'));
+      if (!mids.length) continue;
+      const m = pick(mids), outs = W.filter(b => b[0] === m[m.length - 1] && b !== a && b !== m);
+      if (!outs.length) continue;
+      const b = pick(outs);
+      const ok = x => x[0] === a[a.length - 1] && x[x.length - 1] === b[0];
+      const bad = shuffle(W.filter(x => !ok(x) && x !== a && x !== b)).slice(0, 3);
+      return { kind:'shiri', mode:'choice', text:`「${a}」→（　）→「${b}」\n（　）に はいるのは？`, choices: shuffle([m, ...bad]), answer:m };
+    }
+  }
+  const w = pick(W.filter(x => !x.endsWith('ん')));
   const last = w[w.length - 1];
-  const good = SHIRI_WORDS.filter(x => x[0] === last && x !== w);
-  if (!good.length) return G.shiri();
-  const bad = shuffle(SHIRI_WORDS.filter(x => x[0] !== last && x !== w)).slice(0, 3);
+  const good = W.filter(x => x[0] === last && x !== w);
+  if (!good.length) return G.shiri(lv);
+  const bad = shuffle(W.filter(x => x[0] !== last && x !== w)).slice(0, 3);
   return { kind:'shiri', mode:'choice', text:`「${w}」の つぎに つづくのは？`, big:true, choices: shuffle([pick(good), ...bad]), answer:null, _ans:last };
 };
 const ONSUU = ['らっぱ','きって','でんしゃ','がっこう','きゅうしょく','おかあさん','とけい','じてんしゃ','ちょうちょ','しんかんせん','ぼうし','こおり','せんせい','ねこ','ひこうき','きっぷ'];
-const moraCount = w => [...w].filter(c => !'ゃゅょャュョ'.includes(c)).length;
-G.onsuu = () => { const w = pick(ONSUU);
+const moraCount = w => [...w].filter(c => !'ゃゅょャュョァィゥェォぁぃぅぇぉ'.includes(c)).length;
+const onsuuHard = lazy(() => more(ONSUU, (QD.youon || []).concat(QD.sokuon || [], (QD.kata || []).filter(k => /[ーッャュョ]/.test(k)))));
+G.onsuu = (lv) => { const w = pick(lv >= 3 ? onsuuHard() : ONSUU);
   return { kind:'onsuu', mode:'pad', text:`「${w}」は なんおん？`, sub:'ちいさい「ゃゅょ」は まえの じと あわせて 1おん', answer: moraCount(w) }; };
 const TSUKURI = ['さかな','くるま','たいこ','みかん','ひこうき','えんぴつ','ともだち','たまご','くつした','ほたる','きつね','たぬき','すいか','からす','めがね'];
-G.tsukuri = () => {
+const nounsAll = lazy(() => more(TSUKURI.concat(SHIRI_WORDS), QD.nouns));
+G.tsukuri = (lv) => {
+  if (lv >= 3) {
+    // もじを じぶんで ならべる（えらぶ だけだと あてずっぽうで あたる）
+    const len = lv >= 4 ? [4, 5, 6] : [3, 4];
+    const cand = nounsAll().filter(w => len.includes(w.length) && !/[ゃゅょっ]/.test(w) && new Set(w).size > 1);
+    const w = pick(cand.length ? cand : TSUKURI);
+    let tiles; do { tiles = shuffle([...w]); } while (tiles.join('') === w);
+    return { kind:'tsukuri', mode:'spell', text:'もじを ならべて ことばを つくろう', tiles, answer:w };
+  }
   const w = pick(TSUKURI);
   const same = shuffle(TSUKURI.filter(x => x !== w && x.length === w.length)).slice(0, 3);
   const fill = same.length >= 2 ? same : shuffle(TSUKURI.filter(x => x !== w)).slice(0, 3);
@@ -1109,7 +1523,27 @@ G.tsukuri = () => {
 };
 /* あいうえお じゅん */
 const GOJUON = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわ';
-G.aiueo = () => {
+const goKey = w => [...w].map(c => GOJUON.indexOf(c));
+G.aiueo = (lv) => {
+  if (lv >= 3) {
+    // ことばを あいうえお じゅんに。★★★★は 1もじめが おなじ ことばも まぜる
+    const ok = nounsAll().filter(w => goKey(w).slice(0, 2).every(i => i >= 0));
+    for (let t = 0; t < 20; t++) {
+      let set;
+      if (lv >= 4 && rnd(2)) {
+        const a = pick(ok), same = ok.filter(w => w[0] === a[0] && w[1] !== a[1]);
+        if (!same.length) continue;
+        const rest = shuffle(ok.filter(w => w[0] !== a[0])).slice(0, 2);
+        set = [a, pick(same), ...rest];
+      } else {
+        set = []; const used = new Set();
+        for (const w of shuffle(ok)) { if (!used.has(w[0])) { used.add(w[0]); set.push(w); } if (set.length === 4) break; }
+      }
+      if (uniq(set).length < 4) continue;
+      const first = set.slice().sort((x, y) => { const a = goKey(x), b = goKey(y); return a[0] - b[0] || a[1] - b[1]; })[0];
+      return { kind:'aiueo', mode:'choice', text:'あいうえお じゅんで いちばん さきに くる ことばは？', choices: shuffle(set), answer:first };
+    }
+  }
   const i = rnd(GOJUON.length - 2) + 1;
   const back = rnd(3) === 0;
   const ch = GOJUON[i], ans = back ? GOJUON[i - 1] : GOJUON[i + 1];
@@ -1119,10 +1553,14 @@ G.aiueo = () => {
 };
 /* なんばんめの じ */
 const JI_WORDS = ['さくら','ひこうき','たまご','くるま','めがね','とけい','えんぴつ','ともだち','あさがお','かたつむり','たいよう','みずうみ','こうえん','てがみ'];
-G.jinanbanme = () => {
-  const w = pick(JI_WORDS), i = rnd(w.length), ans = w[i];
-  const noise = shuffle(uniq([...w].filter(c => c !== ans).concat([...GOJUON]))).slice(0, 3);
-  return { kind:'jinanbanme', mode:'choice', text:`「${w}」の ${i + 1}ばんめの じは？`, big:true,
+G.jinanbanme = (lv) => {
+  const W = lv >= 3 ? nounsAll().filter(w => w.length >= 4 && !/[ゃゅょっ]/.test(w)) : JI_WORDS;
+  const w = pick(W.length ? W : JI_WORDS), i = rnd(w.length), ans = w[i];
+  const back = lv >= 3 && rnd(2);
+  const noise = shuffle(uniq([...w].filter(c => c !== ans).concat(lv >= 3 ? [] : [...GOJUON]))).slice(0, 3);
+  const fill = shuffle([...GOJUON].filter(c => c !== ans && !noise.includes(c)));
+  while (noise.length < 3) noise.push(fill.pop());
+  return { kind:'jinanbanme', mode:'choice', text: back ? `「${w}」の うしろから ${w.length - i}ばんめの じは？` : `「${w}」の ${i + 1}ばんめの じは？`, big:true,
            choices: shuffle(uniq([ans, ...noise])).slice(0, 4), answer:ans };
 };
 /* 、と 。 */
@@ -1130,15 +1568,25 @@ const KUTOU = [
   ['ぶんの おわりに つけるのは？', '。', ['、','？','ー']],
   ['ぶんの とちゅうで ひとやすみ するとき つけるのは？', '、', ['。','！','ー']],
 ];
-G.kutouten = () => {
-  if (rnd(2)) { const [t, ans, ng] = pick(KUTOU);
+const KUTOU_S = ['きょうは、はれです。','ぼくは、ほんを よみます。','あめが ふって、さむいです。'];
+const kutouS = lazy(() => more(KUTOU_S, QD.kutou));
+/* 「、」「。」の つけかたを まちがえた ぶんを つくる */
+function kutouWrong(s) {
+  const parts = s.split(/[、。]/); const marks = s.match(/[、。]/g);
+  const out = new Set();
+  for (let t = 0; t < 40 && out.size < 6; t++) {
+    const m = marks.map(() => rnd(2) ? '、' : '。');
+    const w = parts.slice(0, marks.length).map((p, i) => p + m[i]).join('');
+    if (w !== s) out.add(w);
+  }
+  return [...out];
+}
+G.kutouten = (lv) => {
+  if (lv < 3 && rnd(2)) { const [t, ans, ng] = pick(KUTOU);
     return { kind:'kutouten', mode:'choice', text:t, big:true, choices: shuffle([ans, ...ng]), answer:ans }; }
-  const set = pick([
-    ['きょうは、はれです。', ['きょうは。はれです、','きょうは、はれです、','きょうは。はれです。']],
-    ['ぼくは、ほんを よみます。', ['ぼくは。ほんを よみます、','ぼくは、ほんを よみます、','ぼくは。ほんを よみます。']],
-    ['あめが ふって、さむいです。', ['あめが ふって。さむいです、','あめが ふって、さむいです、','あめが ふって。さむいです。']],
-  ]);
-  return { kind:'kutouten', mode:'choice', text:'ただしい ぶんは どれ？', choices: shuffle([set[0], ...set[1]]), answer:set[0] };
+  const s = pick(lv >= 3 ? kutouS() : KUTOU_S), ng = shuffle(kutouWrong(s)).slice(0, 3);
+  if (ng.length < 2) return G.kutouten(1);
+  return { kind:'kutouten', mode:'choice', text:'ただしい ぶんは どれ？', choices: shuffle([s, ...ng]), answer:s };
 };
 /* ようすの ことば（オノマトペ） */
 const ONOMATO = [
@@ -1153,12 +1601,21 @@ const ONOMATO = [
   ['ゆきが （　）つもる。','しんしん',['ごろごろ','もぐもぐ','ぺらぺら']],
   ['てを （　）あらう。','ごしごし',['きらきら','ふわふわ','ざあざあ']],
 ];
-G.onomato = () => { const [t, ans, ng] = pick(ONOMATO);
+const onomatoAll = lazy(() => more(ONOMATO, QD.onomato, x => x[0]));
+G.onomato = (lv) => { const [t, ans, ng] = pick(lv >= 3 ? onomatoAll() : ONOMATO);
   return { kind:'onomato', mode:'choice', text:t, choices: shuffle([ans, ...ng]), answer:ans }; };
 /* カタカナで かく ことば */
 const GAIRAI = ['パン','テレビ','ノート','バス','ピアノ','ケーキ','コップ','ボール','カレー','スープ','ラジオ','ベッド','タオル','シャツ'];
 const WAGO = ['ごはん','つくえ','くるま','たまご','はさみ','こおり','さかな','えんぴつ','ふでばこ','ざぶとん','ものさし','ゆのみ'];
-G.katakanago = () => {
+const wagoAll = lazy(() => more(WAGO, QD.wago));
+// ひらがなで みせると「ー」で わかって しまうので ★★★は のばす おとの ない ことばだけ
+const gairaiH = lazy(() => more(GAIRAI, QD.kata).filter(k => !/ー/.test(k)).map(k2h));
+G.katakanago = (lv) => {
+  if (lv >= 3) {
+    const ans = pick(gairaiH());
+    return { kind:'katakanago', mode:'choice', text:'カタカナで かく ことばは どれ？', sub:'ぜんぶ ひらがなで かいて あるよ', big:true,
+             choices: shuffle([ans, ...shuffle(wagoAll()).slice(0, 3)]), answer:ans };
+  }
   const ans = pick(GAIRAI);
   return { kind:'katakanago', mode:'choice', text:'カタカナで かく ことばは どれ？', big:true,
            choices: shuffle([ans, ...shuffle(WAGO).slice(0, 3)]), answer:ans };
@@ -1176,7 +1633,9 @@ const NAZO = [
   ['はを みがくときに つかう ものは？','はブラシ',['はさみ','えんぴつ','ものさし']],
   ['そらを とぶ のりもので、つばさが あるのは？','ひこうき',['でんしゃ','ふね','じてんしゃ']],
 ];
-G.nazonazo = () => { const [t, ans, ng] = pick(NAZO);
+const nazoEasy = lazy(() => more(NAZO, QD.nazoEasy, x => x[0]));
+const nazoHard = lazy(() => (QD.nazoHard || []).length ? QD.nazoHard : nazoEasy());
+G.nazonazo = (lv) => { const [t, ans, ng] = pick(lv >= 3 ? (rnd(lv >= 4 ? 3 : 2) ? nazoHard() : nazoEasy()) : NAZO);
   return { kind:'nazonazo', mode:'choice', text:t, choices: shuffle([ans, ...ng]), answer:ans }; };
 /* ぶんを つくる */
 const BUNSET = [
@@ -1188,25 +1647,59 @@ const BUNSET = [
   [['おかあさんが','ごはんを','つくる'],'おかあさんが ごはんを つくる'],
   [['さかなが','うみを','およぐ'],'さかなが うみを およぐ'],
 ];
-G.bunzukuri = () => {
+const perms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => perms(a.slice(0, i).concat(a.slice(i + 1))).map(p => [x, ...p]));
+G.bunzukuri = (lv) => {
+  if (lv >= 3 && QD.bun && QD.bun.length) {
+    // ことばの カードを ならべる。じゅつごは さいご、「ちいさな ねこが」の ような くみは はなさない。
+    // それ いがいの じゅんばんは どれでも せいかい（にほんごは ごじゅんが じゆう）。
+    const u = pick(QD.bun), last = u[u.length - 1];
+    const answer = u.flat().join(' ');
+    const alt = perms(u.slice(0, -1)).map(p => p.concat([last]).flat().join(' '));
+    let tiles; do { tiles = shuffle(u.flat()); } while (tiles.join(' ') === answer);
+    return { kind:'bunzukuri', mode:'spell', sep:' ', text:'ことばを ならべて ぶんを つくろう', tiles, answer, alt };
+  }
   const [parts, ans] = pick(BUNSET);
   const wrong = uniq([...Array(6)].map(() => shuffle(parts).join(' ')).filter(x => x !== ans)).slice(0, 3);
-  if (wrong.length < 2) return G.bunzukuri();
+  if (wrong.length < 2) return G.bunzukuri(lv);
   return { kind:'bunzukuri', mode:'choice', text:`「${parts.join('・')}」を ただしく ならべると？`, choices: shuffle([ans, ...wrong]), answer:ans };
 };
+/* ていねいな いいかた（★★★★） */
+const TEINEI = [['たべる','たべます'],['のむ','のみます'],['いく','いきます'],['みる','みます'],['よむ','よみます'],['かく','かきます'],['ねる','ねます'],['あそぶ','あそびます'],['はしる','はしります'],['おきる','おきます'],['かう','かいます'],['まつ','まちます'],['くる','きます'],['する','します']];
+const teineiAll = lazy(() => more(TEINEI, QD.teinei, x => x[0]));
+G.teinei = () => {
+  const all = teineiAll(), [a, ans] = pick(all);
+  const wrong = uniq([a + 'です', a + 'ます', a.slice(0, -1) + 'ります', pick(all.filter(x => x[0] !== a))[1]].filter(x => x !== ans));
+  return { kind:'teinei', mode:'choice', text:`「${a}」を ていねいに いうと？`, big:true, choices: shuffle([ans, ...shuffle(wrong).slice(0, 3)]), answer:ans };
+};
+/* しゅご・じゅつご（★★★★） */
+const SHUGO = [[['きのう','ぼくは','ほんを','よんだ'],1],[['そらが','とても','あおい'],0],[['はなが','たくさん','さいた'],0],[['きょう','おかあさんが','ケーキを','やいた'],1]];
+const shugoAll = lazy(() => more(SHUGO, QD.shugo, x => x[0].join(' ')));
+G.shugo = () => {
+  const [parts, si] = pick(shugoAll()), s = parts.join(' ') + '。';
+  if (rnd(2)) return { kind:'shugo', mode:'choice', text:`${s}\n「だれが・なにが」に あたる ことばは？`, choices: shuffle(parts.slice()), answer:parts[si] };
+  return { kind:'shugo', mode:'choice', text:`${s}\n「どうする・どんなだ」に あたる ことばは？`, choices: shuffle(parts.slice()), answer:parts[parts.length - 1] };
+};
+/* ことばの いみ（★★★★） */
+const IMI = [['おおぜい','ひとが たくさん',['ひとが すこし','おおきな ひと','おおきな こえ']],['まもなく','もう すぐ',['ずっと まえ','ゆっくり','いつも']]];
+const imiAll = lazy(() => more(IMI, QD.imi, x => x[0]));
+G.imi = () => { const [w, ans, ng] = pick(imiAll());
+  return { kind:'imi', mode:'choice', text:`「${w}」の いみに ちかいのは？`, choices: shuffle([ans, ...ng]), answer:ans }; };
 
 const POOL = {
   sansu: {
     1:['add10','sub10','make10','compare','order','clock','kazoeru','katachi','nanbanme'],
     2:['add10','sub10','make10','addC','subB','three','compare','order','clock','word','kazoeru','katachi','nanbanme','ana','graph','okane','onegai'],
-    3:['addC','subB','three','tens','compare','order','clock','fun5','word','make10','ana','graph','okane','onegai','kazoeru'],
+    3:['add10','sub10','addC','subB','three','tens','compare','order','clock','fun5','word','make10','ana','graph','okane','onegai','kazoeru','katachi','nanbanme'],
+    4:['add10','sub10','addC','subB','three','tens','compare','order','fun5','jikan','word','onegai','make10','ana','okane','kuku','nagasa','graph'],
   },
   kokugo: {
     1:['dakuon','kata','nakama','onsuu','shiri','hantai','aiueo','jinanbanme','onomato','nazonazo'],
     2:['dakuon','youon','sokuon','chouon','kata','nakama','hantai','joshi','shiri','onsuu','aiueo','jinanbanme','onomato','nazonazo','kutouten','katakanago'],
-    3:['youon','sokuon','chouon','kata','nakama','hantai','joshi','kazoe','tsukuri','onsuu','shiri','kutouten','katakanago','bunzukuri','jinanbanme','nazonazo'],
+    3:['dakuon','youon','sokuon','chouon','kata','nakama','hantai','joshi','kazoe','tsukuri','onsuu','shiri','kutouten','katakanago','bunzukuri','jinanbanme','nazonazo','onomato','aiueo'],
+    4:['katakaki','teinei','shugo','imi','kata','youon','sokuon','chouon','joshi','kazoe','tsukuri','onsuu','shiri','bunzukuri','aiueo','nazonazo','katakanago','hantai','nakama','onomato','kutouten','dakuon'],
   },
 };
+const LV_MAX = 4;
 const poolFor = (area, lv) => area === 'mix' ? [...POOL.sansu[lv], ...POOL.kokugo[lv]] : POOL[area][lv];
 
 /* ---- じつりょくに あわせる ----
@@ -1239,7 +1732,7 @@ function lvFor(k, lv) {
   const v = S.kinds[k];
   if (!v || v.a < 8) return lv;
   const acc = v.c / v.a;
-  if (acc >= 0.92) return Math.min(3, lv + 1);
+  if (acc >= 0.92) return Math.min(LV_MAX, lv + 1);
   if (acc < 0.65) return Math.max(1, lv - 1);
   return lv;
 }
@@ -1251,14 +1744,20 @@ function makeQ(area, lv, recent) {
     // おなじ しゅるいが つづくのを さける（おもみを つけた ぶん でやすく なる ため）
     if (i < 20 && recent.length && recent[recent.length - 1] === k) continue;
     const q = G[k](lvFor(k, lv));
-    if (q.kind === 'shiri') q.answer = q.choices.find(c => c[0] === q._ans);
-    if (q.mode === 'choice') { q.choices = uniq(q.choices); if (q.choices.length < 2 || q.answer == null) continue; }
-    if (q.mode === 'pad' && (q.answer == null || q.answer < 0)) continue;
+    if (q.kind === 'shiri' && q.answer == null) q.answer = q.choices.find(c => c[0] === q._ans);
+    if (q._odd) q.answer = q.choices.find(c => !q._g.w.includes(c));
+    if (q.mode === 'choice') { q.choices = uniq(q.choices); if (q.choices.length < 2 || q.answer == null || !q.choices.includes(q.answer)) continue; }
+    if (q.mode === 'pad' && (q.answer == null || q.answer < 0 || q.answer > 9999 || !Number.isInteger(q.answer))) continue;
+    if (q.mode === 'spell' && (!q.tiles || !q.tiles.length || !q.answer)) continue;
     q.sig = (q.calc || '') + (q.text || '') + String(q.answer);
+    // すぐ まえに でた もんだいと まったく おなじなら つくりなおす
+    if (i < 25 && RECENT_SIG.includes(q.sig)) continue;
+    RECENT_SIG.push(q.sig); if (RECENT_SIG.length > 40) RECENT_SIG.shift();
     return q;
   }
-  return G.add10();
+  return G.add10(1);
 }
+const RECENT_SIG = [];
 
 /* ---------------------------------------------------------
    3. ほぞん
@@ -1267,7 +1766,7 @@ const LS_KEY = 'mojikazu.poke.v1';
 const blank = () => ({ v:3, updatedAt:0, lv:1, area:'mix', habitat:'any',
   mons:{}, chain:{}, shiny:{}, days:[], runs:[], kinds:{},
   buddy:null, bond:{}, egg:{ step:0, got:0 }, pieces:0, badges:[], team:[], gymWins:{},
-  sound:true, rounds:4, hideEasy:false, adapt:true, best:{} });
+  sound:true, rounds:4, hideEasy:false, adapt:true, best:{}, gymHard:false });
 let S = blank();
 let dbDoc = null, syncState = '';
 
@@ -1285,6 +1784,8 @@ function load() {
   if (S.hideEasy && S.lv < 2) S.lv = 2;
   if (typeof S.adapt !== 'boolean') S.adapt = true;
   if (!S.best || typeof S.best !== 'object') S.best = {};
+  if (!(S.lv >= 1 && S.lv <= LV_MAX)) S.lv = 1;
+  S.gymHard = !!S.gymHard;
 }
 let pushT = null;
 function save() {
@@ -1515,7 +2016,15 @@ function renderQ(q, ctx) {
   $(QCTX.qbox).innerHTML = h;
 
   const ans = $(QCTX.ans);
-  if (q.mode === 'pad') {
+  curQ = q; spellUsed = [];
+  if (q.mode === 'spell') {
+    ans.className = 'answers g1';
+    ans.innerHTML = `<div class="pad spell">
+      <div class="entry empty" id="${QCTX.entry}">?</div>
+      <div class="tiles${q.sep ? ' words' : ''}">${q.tiles.map((t, i) => `<button class="tl" data-sp="${i}">${esc(t)}</button>`).join('')}</div>
+      <button class="k del" data-sp="del">けす</button>
+      <button class="k act" data-sp="go">こたえる</button></div>`;
+  } else if (q.mode === 'pad') {
     ans.className = 'answers g1';
     ans.innerHTML = `<div class="pad">
       <div class="entry empty num" id="${QCTX.entry}">?</div>
@@ -1530,12 +2039,31 @@ function renderQ(q, ctx) {
     ans.innerHTML = q.choices.map(c => `<button class="ans" data-c="${esc(c)}">${esc(c)}</button>`).join('');
   }
 }
+let curQ = null, spellUsed = [];
+const spellText = q => spellUsed.map(i => q.tiles[i]).join(q.sep || '');
+function spellPress(d) {
+  if (!QCTX || QCTX.locked() || !curQ || curQ.mode !== 'spell') return;
+  const q = curQ, e = document.getElementById(QCTX.entry); if (!e) return;
+  if (d === 'go') {
+    if (!spellUsed.length) return;
+    const v = spellText(q);
+    // ごじゅんが ちがっても ただしい ぶんは せいかいに する
+    QCTX.judge(q.alt && q.alt.includes(v) ? q.answer : v);
+    return;
+  }
+  if (d === 'del') spellUsed.pop();
+  else if (!spellUsed.includes(+d)) spellUsed.push(+d);
+  document.querySelectorAll(`${QCTX.ans} .tl`).forEach(b => { b.disabled = spellUsed.includes(+b.dataset.sp); });
+  e.textContent = spellText(q) || '?';
+  e.classList.toggle('empty', !spellUsed.length);
+  SFX.tap();
+}
 function padPress(d) {
   if (!QCTX || QCTX.locked()) return;
   const e = document.getElementById(QCTX.entry); if (!e) return;
   if (d === 'go') { if (entry) QCTX.judge(Number(entry)); return; }
   if (d === 'del') entry = entry.slice(0, -1);
-  else if (entry.length < 3) entry += d;
+  else if (entry.length < 4) entry += d;
   e.textContent = entry || '?';
   e.classList.toggle('empty', !entry);
   SFX.tap();
@@ -1690,6 +2218,12 @@ function renderResult(secs) {
     <div style="width:44px;height:44px;flex:none">${S.pieces >= 5 ? MAP_SVG : eggSVG(S.egg.step)}</div>
     <div style="font-size:13.5px;line-height:1.6">${S.pieces >= 5 ? 'ちずの かけらが そろった！<br>つぎの たんけんで でんせつの ポケモンに あえるよ' : `たまごは あと ${3 - S.egg.step}かいで うまれる<br>ちずの かけら ${S.pieces} / 5まい`}</div></div>`;
 
+  if (R.lv < LV_MAX && R.asked >= 12 && pct >= 90) {
+    const nx = R.lv + 1;
+    h += `<div class="weak" style="display:flex;align-items:center;gap:10px;border-color:var(--gold)">
+      <div style="flex:1;font-size:13.5px;line-height:1.6"><b>${pct}%</b> せいかい！ かんたん すぎたかも。<br>つぎは <span style="color:var(--gold)">${'★'.repeat(nx)}</span> に ちょうせん しよう</div>
+      <button class="chip" data-lvup="${nx}" style="flex:none">${'★'.repeat(nx)}で いく</button></div>`;
+  }
   if (kinds.length) h += `<div class="weak"><h4>きょう やった もんだい</h4><ul>${kinds.map(kindRow).join('')}</ul></div>`;
   $('#resBody').innerHTML = h;
 }
@@ -1793,7 +2327,7 @@ function renderSet() {
    10. イベント
    --------------------------------------------------------- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-scr],[data-go],[data-lv],[data-c],[data-d],[data-len],[data-hab],[data-gen],[data-mon],[data-close],[data-buddy],[data-cry],[data-gym],[data-pick],[data-swopen],[data-swclose],[data-swpick],[data-ta]');
+  const t = ev.target.closest('[data-scr],[data-go],[data-lv],[data-c],[data-d],[data-len],[data-hab],[data-gen],[data-mon],[data-close],[data-buddy],[data-cry],[data-gym],[data-pick],[data-swopen],[data-swclose],[data-swpick],[data-ta],[data-sp],[data-lvup],[data-hard]');
   if (!t) {
     if (ev.target.id === 'sheet') $('#sheet').hidden = true;
     return;
@@ -1804,6 +2338,9 @@ document.addEventListener('click', ev => {
   if (t.dataset.hab) { S.habitat = t.dataset.hab; save(); renderHome(); SFX.tap(); return; }
   if (t.dataset.len) { S.rounds = +t.dataset.len; save(); renderSet(); SFX.tap(); return; }
   if (t.dataset.d) { padPress(t.dataset.d); return; }
+  if (t.dataset.sp !== undefined) { spellPress(t.dataset.sp); return; }
+  if (t.dataset.lvup) { S.lv = +t.dataset.lvup; save(); SFX.ok(); startRun(S.area); return; }
+  if (t.dataset.hard !== undefined) { S.gymHard = !S.gymHard; save(); SFX.tap(); renderTeam(); return; }
   if (t.dataset.gen) { dexGen = t.dataset.gen; renderDex(); SFX.tap(); return; }
   if (t.dataset.cry) { cry(MON[+t.dataset.cry]); return; }
   if (t.dataset.close) { $('#sheet').hidden = true; return; }
@@ -1947,10 +2484,12 @@ function rollFoes(gi) {
   return shuffle(pool).slice(0, g.num || 3);
 }
 const myMaxHP = p => Math.round(70 + p.bs / 7);
+/* つよい あいて：あいての HP と こうげきを あげる。かつと 2しょうぶん かぞえる。 */
+const GYM_HARD = { hp:1.35, atk:1.3, wins:2 };
 function calcDmg(atk, def, streak, isMe) {
   const m = bestMult(atk, def);
   if (m === 0) return { d:0, m };
-  const base = isMe ? 20 : 21;
+  const base = isMe ? 20 : Math.round(21 * (B && B.hard ? GYM_HARD.atk : 1));
   const sb = isMe ? Math.min(streak, 5) * 2 : 0;
   const ratio = Math.max(0.6, Math.min(1.7, Math.sqrt(atk.bs / def.bs)));
   return { d: Math.max(4, Math.round((base + sb) * m * ratio)), m };
@@ -2038,12 +2577,14 @@ function renderTeam() {
         <span style="display:block;width:44px;height:44px;margin:0 auto">${sprHTML(f)}</span>
         <span style="font-size:9.5px;color:var(--ink3);display:block;line-height:1.2">${esc(f.n)}</span></span>`).join('')
     + `<br>3たい えらんで たたかおう！`
+    + (S.gymHard ? `<br><b style="color:var(--bad)">🔥 つよい あいて</b>：HPも こうげきも つよい。かつと <b>2しょうぶん</b>！` : '')
     + (w ? `<br><b style="color:${t.c === 'rainbow' ? 'var(--gold)' : t.c}">${t.n}メダル</b>・${w}かい かった${nx ? `（つぎまで あと ${nx.left}かい）` : ''}` : '');
   $('#teamSel').innerHTML = [0,1,2].map(i => {
     const p = teamSel[i] && MON[teamSel[i]];
     return `<div class="sl${p ? ' on' : ''}">${p ? sprHTML(p, !!S.shiny[p.i]) : ''}</div>`;
   }).join('');
   $('#btnGo').style.opacity = teamSel.length ? 1 : .45;
+  $('#btnHard').setAttribute('aria-pressed', String(!!S.gymHard));
 
   const owned = ownedMons().slice().sort((a, b) => {
     const sa = Math.max(...foes.map(f => bestMult(a, f))), sb = Math.max(...foes.map(f => bestMult(b, f)));
@@ -2076,9 +2617,9 @@ function startBattle() {
     gi: teamGi, g,
     me: teamSel.map(id => { const p = MON[id]; const mx = myMaxHP(p); return { p, hp:mx, max:mx }; }),
     foe: (teamFoes.length ? teamFoes : rollFoes(teamGi)).map(p => {
-      const hp = foeBand(teamGi).hp; return { p, hp, max:hp };
+      const hp = Math.round(foeBand(teamGi).hp * (S.gymHard ? GYM_HARD.hp : 1)); return { p, hp, max:hp };
     }),
-    mi:0, fi:0, q:null, recent:[], streak:0, asked:0, right:0, kinds:{},
+    mi:0, fi:0, q:null, recent:[], streak:0, asked:0, right:0, kinds:{}, hard: !!S.gymHard,
     locked:false, ended:false, t0:Date.now(), dealt:0,
   };
   entry = '';
@@ -2094,7 +2635,7 @@ function startBattle() {
   $('#batTitle').textContent = g.n;
   batDraw(); $('#batEff').textContent = '';
   const bw = winsOf(teamGi), bt = tierOf(bw);
-  batBanner(`<div class="art">${badgeSVG(g, bw)}</div><div class="big">${g.boss}が<br>しょうぶを しかけて きた！</div>`
+  batBanner(`<div class="art">${badgeSVG(g, bw)}</div>${B.hard ? '<div class="newtag" style="background:var(--bad);color:#fff">🔥 つよい あいて</div>' : ''}<div class="big">${g.boss}が<br>しょうぶを しかけて きた！</div>`
     + `<div class="sm">${B.foe.map(x => x.p.n).join('・')}${bw ? `<br>${bt.n}メダル・${bw}かいめの しょうぶ` : ''}</div>`, 2200).then(batNextQ);
 }
 const hpCls = (hp, mx) => hp / mx <= 0.25 ? 'low' : hp / mx <= 0.55 ? 'mid' : '';
@@ -2309,7 +2850,7 @@ function batEnd(win, stuck) {
   }
   let before = winsOf(B.gi), after = before, up = null;
   if (win) {
-    after = before + 1;
+    after = before + (B.hard ? GYM_HARD.wins : 1);
     S.gymWins[B.gi] = after;
     if (tierIdx(after) > tierIdx(before)) up = tierOf(after);
     // かつたびに ちずの かけらが 1まい（はじめては 2まい）
@@ -2322,7 +2863,7 @@ function batEnd(win, stuck) {
   const body = win
     ? `<div class="art">${badgeSVG(g, after)}</div>
        <div class="newtag"${up ? ` style="background:${up.c === 'rainbow' ? 'var(--gold)' : up.c};color:#fff"` : ''}>${
-         up ? `${up.n}メダルに なった！` : first ? 'バッジを てに いれた！' : `${after}かいめの しょうり！`}</div>
+         up ? `${up.n}メダルに なった！` : first ? 'バッジを てに いれた！' : `${after}かいめの しょうり！${B.hard ? '（🔥2しょうぶん）' : ''}`}</div>
        <div class="big">${g.boss}に かった！</div>
        <div class="sm">${B.right} / ${B.asked} もん せいかい<br>ちずの かけらを ${first ? 2 : 1}まい もらった${
          nx ? `<br>つぎの メダルまで あと ${nx.left}かい` : '<br>メダルは さいこうランク！'}</div>`
