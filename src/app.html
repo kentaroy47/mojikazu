@@ -198,8 +198,8 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 @media (min-width:600px){ .ballst{left:calc(50% - 240px);font-size:11px} }
 .mini-ball{width:16px;height:16px;flex:none;display:inline-block}
 .mini-ball svg{width:100%;height:100%;display:block}
-.balls-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-size:13px}
-.balls-row span{display:flex;align-items:center;gap:5px}
+.balls-row{display:flex;gap:6px 12px;justify-content:center;flex-wrap:wrap;font-size:12.5px}
+.balls-row>span{display:flex;align-items:center;gap:4px;white-space:nowrap}
 .balls-row .mini-ball{width:22px;height:22px}
 
 .qbox{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 18px;gap:7px;text-align:center}
@@ -2488,7 +2488,7 @@ function renderResult(secs) {
   if (R.lv < LV_MAX && R.asked >= 12 && pct >= 90) {
     const nx = R.lv + 1;
     h += `<div class="weak" style="display:flex;align-items:center;gap:10px;border-color:var(--gold)">
-      <div style="flex:1;font-size:13.5px;line-height:1.6"><b>${pct}%</b> せいかい！ かんたん すぎたかも。<br>つぎは <span style="color:var(--gold)">${'★'.repeat(nx)}</span> に ちょうせん しよう</div>
+      <div style="flex:1;font-size:13.5px;line-height:1.6;word-break:keep-all"><b>${pct}%</b> せいかい！ かんたん すぎたかも。<br>つぎは <span style="color:var(--gold)">${'★'.repeat(nx)}</span> に ちょうせん しよう</div>
       <button class="chip" data-lvup="${nx}" style="flex:none">${'★'.repeat(nx)}で いく</button></div>`;
   }
   if (kinds.length) h += `<div class="weak"><h4>きょう やった もんだい</h4><ul>${kinds.map(kindRow).join('')}</ul></div>`;
