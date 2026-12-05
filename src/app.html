@@ -1893,6 +1893,13 @@ function dailyMake(d) {
 function dailyEnsure() {
   const d = today();
   if (!S.daily || S.daily.d !== d || !Array.isArray(S.daily.m) || S.daily.m.length !== 3) { S.daily = dailyMake(d); save(); }
+  // ★を かえて その しゅるいが でない レベルに なったら、まだ てを つけて いない おだいだけ えらびなおす
+  const km = S.daily.m.find(m => m.t === 'kind' && !m.done && !m.p);
+  if (km && !poolFor('mix', S.lv).includes(km.k)) {
+    const pool = uniq(poolFor('mix', S.lv));
+    km.k = pool[(d.length + S.lv + pool.length) % pool.length];
+    save();
+  }
   return S.daily;
 }
 function dailyText(m) {
