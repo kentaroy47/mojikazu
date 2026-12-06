@@ -2956,7 +2956,7 @@ function sideHTML(u, isMe) {
       <div class="hpnum">${Math.max(0, u.hp)} / ${u.max}</div>
       ${isMe ? `<div class="spbar${B.sp >= SP_MAX ? ' full' : ''}"><b>⚡</b>${[...Array(SP_MAX)].map((_, k) => `<i class="${k < B.sp ? 'on' : ''}"></i>`).join('')}</div>` : ''}
       <div class="party">${party.map(x => `<span class="${x.hp <= 0 ? 'out' : ''}"></span>`).join('')}</div></div>`
-    + (isMe ? `<div class="batbtns"><button class="swbtn waza" data-waza="1"${B.sp >= SP_MAX ? '' : ' hidden'}>⚡<br>わざ</button>`
+    + (isMe ? `<div class="batbtns"><button class="swbtn waza" data-waza="1"${wazaOK() ? '' : ' hidden'}>⚡<br>わざ</button>`
       + (benchList().length ? `<button class="swbtn" data-swopen="1">🔄<br>こうたい</button>` : '') + `</div>` : '');
 }
 /* ---- ひっさつわざ ----
@@ -2983,6 +2983,8 @@ function replayFx(el, cls) {
   if (!el) return;
   el.classList.remove(...(FX_CLS.includes(cls) ? FX_CLS : [cls])); void el.offsetWidth; el.classList.add(cls);
 }
+/* ゲージが たまって いて、いまの あいてに こうげきが きく ときだけ わざが だせる（きかない ときは ゲージを のこす） */
+const wazaOK = () => !!B && B.sp >= SP_MAX && !!B.me[B.mi] && !!B.foe[B.fi] && bestMult(B.me[B.mi].p, B.foe[B.fi].p) > 0;
 function batSp() {
   const root = $('#batMe'); if (!root || !B) return;
   const bar = root.querySelector('.spbar');
@@ -2990,10 +2992,10 @@ function batSp() {
     [...bar.querySelectorAll('i')].forEach((s, k) => { s.className = k < B.sp ? 'on' : ''; });
     bar.classList.toggle('full', B.sp >= SP_MAX);
   }
-  const w = root.querySelector('.waza'); if (w) w.hidden = B.sp < SP_MAX;
+  const w = root.querySelector('.waza'); if (w) w.hidden = !wazaOK();
 }
 function batWaza() {
-  if (!B || B.ended || B.locked || B.sp < SP_MAX) return;
+  if (!B || B.ended || B.locked || !wazaOK()) return;
   B.locked = true; B.sp = 0; batSp();
   const me = B.me[B.mi], foe = B.foe[B.fi];
   const { d: d0, m } = calcDmg(me.p, foe.p, B.streak, true);
