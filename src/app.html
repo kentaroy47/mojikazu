@@ -409,6 +409,16 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 .gym.clear{border-color:var(--gold)}
 .gym.lock{opacity:.5}
 .gym.lock .bdg svg{filter:grayscale(1)}
+.gym.lg{border-color:var(--gold);background:linear-gradient(135deg,var(--surface) 55%,rgba(241,188,42,.22))}
+.gym.lg.lock{border-color:var(--line);background:var(--surface)}
+.lg-trs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:5px 0}
+.lg-tr{border:2px solid var(--line);border-radius:12px;padding:3px 6px;display:flex;align-items:center;gap:4px;min-width:0}
+.lg-tr .k{font-size:11px;font-weight:900;color:var(--ink3);flex:none}
+.lg-tr .nm{flex:1;min-width:0;font-size:10.5px;line-height:1.25;font-weight:700;color:var(--ink);word-break:keep-all}
+.lg-tr .sp{width:32px;height:32px;flex:none}
+.lg-team{display:flex;gap:10px;justify-content:center}
+.lg-team .m{width:min(96px,26vw);text-align:center;font-size:12px;font-weight:700}
+.lg-team .m .ph{width:100%;aspect-ratio:1}
 
 .team-pick{flex:1;min-height:0;overflow-y:auto;padding:2px 18px calc(14px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;align-content:start}
 .tp{background:var(--surface);border:3px solid var(--line);border-radius:var(--r-m);padding:13px 3px 5px;text-align:center;box-shadow:var(--shadow);position:relative;content-visibility:auto;contain-intrinsic-size:auto 122px}
@@ -1851,7 +1861,7 @@ const LS_KEY = 'mojikazu.poke.v1';
 const blank = () => ({ v:3, updatedAt:0, lv:1, area:'mix', habitat:'any',
   mons:{}, chain:{}, shiny:{}, days:[], runs:[], kinds:{},
   buddy:null, bond:{}, egg:{ step:0, got:0 }, pieces:0, badges:[], team:[], gymWins:{},
-  exp:{},
+  exp:{}, league:{ wins:0, hof:[] },
   sound:true, rounds:4, hideEasy:false, adapt:true, best:{}, gymHard:false, daily:null });
 let S = blank();
 let dbDoc = null, syncState = '';
@@ -1874,6 +1884,13 @@ function load() {
   if (!(S.lv >= 1 && S.lv <= LV_MAX)) S.lv = 1;
   S.gymHard = !!S.gymHard;
   if (!S.daily || typeof S.daily !== 'object' || !Array.isArray(S.daily.m)) S.daily = null;
+  fixLeague();
+}
+/* してんのうの きろく。hof は さいごの 10かいぶん（ひづけ と チーム）。 */
+function fixLeague() {
+  if (!S.league || typeof S.league !== 'object') S.league = { wins:0, hof:[] };
+  if (typeof S.league.wins !== 'number') S.league.wins = 0;
+  if (!Array.isArray(S.league.hof)) S.league.hof = [];
 }
 let pushT = null;
 function save() {
@@ -1903,6 +1920,7 @@ function initCloud() {
           if (!Array.isArray(S.team)) S.team = [];
           if (!S.gymWins || typeof S.gymWins !== 'object') S.gymWins = {};
           S.badges.forEach(i => { if (!S.gymWins[i]) S.gymWins[i] = 1; });
+          fixLeague();
           try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
           renderHome();
         }
@@ -2595,7 +2613,7 @@ function renderSet() {
    10. イベント
    --------------------------------------------------------- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-scr],[data-go],[data-lv],[data-c],[data-d],[data-len],[data-hab],[data-gen],[data-mon],[data-close],[data-buddy],[data-cry],[data-gym],[data-pick],[data-swopen],[data-swclose],[data-swpick],[data-waza],[data-ta],[data-sp],[data-lvup],[data-hard]');
+  const t = ev.target.closest('[data-scr],[data-go],[data-lv],[data-c],[data-d],[data-len],[data-hab],[data-gen],[data-mon],[data-close],[data-buddy],[data-cry],[data-gym],[data-pick],[data-swopen],[data-swclose],[data-swpick],[data-waza],[data-ta],[data-sp],[data-lvup],[data-hard],[data-league]');
   if (!t) {
     if (ev.target.id === 'sheet') $('#sheet').hidden = true;
     return;
@@ -2620,6 +2638,7 @@ document.addEventListener('click', ev => {
   if (t.dataset.mon) { unlockAudio(); openSheet(+t.dataset.mon); return; }
   if (t.dataset.c !== undefined) { if (QCTX) QCTX.judge(t.dataset.c, t); return; }
   if (t.dataset.gym !== undefined) { unlockAudio(); openTeam(+t.dataset.gym); return; }
+  if (t.dataset.league) { unlockAudio(); openLeague(); return; }
   if (t.dataset.pick !== undefined) { togglePick(+t.dataset.pick); return; }
   if (t.dataset.swopen) { if (B && !B.ended && !B.locked) openSwitch(false); return; }
   if (t.dataset.swclose) { closeSwitch(); B.locked = false; return; }
@@ -2771,7 +2790,7 @@ const GYM_HARD = { hp:1.35, atk:1.3, wins:2 };
 function calcDmg(atk, def, streak, isMe) {
   const m = bestMult(atk, def);
   if (m === 0) return { d:0, m };
-  const base = isMe ? 20 : Math.round(21 * (B && B.hard ? GYM_HARD.atk : 1));
+  const base = isMe ? 20 : Math.round(21 * (B && B.hard ? GYM_HARD.atk : 1) * (B && B.lg ? LG.atk : 1));
   const sb = isMe ? Math.min(streak, 5) * 2 : 0;
   const ratio = Math.max(0.6, Math.min(1.7, Math.sqrt(atk.bs / def.bs)));
   const lm = isMe ? lvMult(atk.i) : 1;
@@ -2811,7 +2830,7 @@ function renderGym() {
       <span class="bdg">${badgeSVG(g, w)}</span>
       <span class="tx"><h4>${g.n}</h4><p>${g.boss}・${g.mix ? 'いろんな タイプ' : g.t + 'タイプ'} ${g.num || 3}たい${w ? '・あいては まいかい かわる' : ''}</p></span>
       <span class="st" style="text-align:right;line-height:1.5">${right}</span></button>`;
-  }).join('') + `</div>`;
+  }).join('') + lgCard() + `</div>`;
   h += `<div class="hintbox" style="margin:0"><b>メダルは かつたびに ひかる</b>：
     ${TIERS.slice(1).map(t => `<span style="color:${t.c === 'rainbow' ? 'var(--gold)' : t.c}">${t.n}</span>(${t.w})`).join(' → ')}<br>
     あいての ポケモンは まいかい かわって、かつほど つよく なるよ。</div>`;
@@ -2825,7 +2844,7 @@ function renderGym() {
 /* ---- チーム えらび ---- */
 let teamGi = 0, teamSel = [], teamFoes = [];
 function openTeam(gi) {
-  teamGi = gi;
+  teamGi = gi; teamLg = null;
   const owned = ownedMons();
   if (!owned.length) return;
   // あいては ここで きめて、その まま バトルへ もっていく。
@@ -2836,6 +2855,7 @@ function openTeam(gi) {
   show('team'); renderTeam();
 }
 function autoPick(gi) {
+  if (teamLg) return lgAutoPick();
   const foes = teamFoes.length ? teamFoes : rollFoes(gi);
   const owned = ownedMons();
   const score = p => {
@@ -2885,6 +2905,7 @@ function renderTeam() {
       <div class="ph">${sprHTML(p, !!S.shiny[p.i])}</div>
       <div class="n">${esc(p.n)}</div><div class="pw num"><span class="lvt">Lv.${lvOf(p.i)}</span> つよさ ${p.bs}</div></button>`;
   }).join('');
+  if (teamLg) lgTeamHint();
 }
 
 /* ---- バトル ---- */
@@ -2906,6 +2927,7 @@ function startBattle() {
     locked:false, ended:false, t0:Date.now(), dealt:0,
     sp:0, lv0: Object.fromEntries(teamSel.map(id => [id, lvOf(id)])),
   };
+  if (teamLg) lgSetup();
   entry = '';
   show('bat');
   closeSwitch();
@@ -2918,6 +2940,7 @@ function startBattle() {
   $('#batElapsed').textContent = '0:00';
   $('#batTitle').textContent = g.n;
   batDraw(); $('#batEff').textContent = '';
+  if (B.lg) return lgIntro();
   const bw = winsOf(teamGi), bt = tierOf(bw);
   batBanner(`<div class="art">${badgeSVG(g, bw)}</div>${B.hard ? '<div class="newtag" style="background:var(--bad);color:#fff">🔥 つよい あいて</div>' : ''}<div class="big">${g.boss}が<br>しょうぶを しかけて きた！</div>`
     + `<div class="sm">${B.foe.map(x => x.p.n).join('・')}${bw ? `<br>${bt.n}メダル・${bw}かいめの しょうぶ` : ''}</div>`, 2200).then(batNextQ);
@@ -3133,7 +3156,7 @@ function afterFaint() {
 const BAT_CAP = 90;
 function batNextQ() {
   if (!B || B.ended) return;
-  if (B.asked >= BAT_CAP) return batEnd(false, true);
+  if (B.asked >= (B.lg ? LG.cap : BAT_CAP)) return batEnd(false, true);
   const q = makeQ('mix', S.lv, B.recent);
   B.q = q; B.recent.push(q.kind); if (B.recent.length > 4) B.recent.shift();
   B.locked = false; entry = '';
@@ -3211,6 +3234,7 @@ function batJudge(val, btn) {
 }
 function batEnd(win, stuck) {
   if (!B || B.ended) return;
+  if (B.lg) return lgEnd(win, stuck);
   B.ended = true; clearInterval(batT);
   const g = B.g, first = win && !S.badges.includes(B.gi);
   const secs = Math.round((Date.now() - B.t0) / 1000);
@@ -3262,6 +3286,181 @@ function quitBattle() {
   if (!B || B.ended) { show('gym'); return; }
   if (B.asked === 0) { B.ended = true; clearInterval(batT); show('gym'); return; }
   batEnd(false);
+}
+
+/* ---- してんのう せん ----
+   チャンピオンに かったら ちょうせん できる。4にん つづけて たたかい、
+   あいだで かいふく しない（HPも ひんしも そのまま）。
+   ふつうの ジムの きろく（gymWins・バッジ・メダル）には さわらない。
+   バトルの しくみは ジムと おなじ。B.lg が ある ときだけ ここに くる。 */
+// ひっさつわざ と レベルの ぶん つよめ（Lv1 で 4〜5わり、Lv8 で 6〜7わり かてる）
+const LG = { hp:330, bs:700, atk:2.3, cap:200 };
+const LG_POOL = [
+  { t:'エスパー',   boss:'ゆめみの ミコ' },
+  { t:'かくとう',   boss:'てっけんの リキ' },
+  { t:'ゴースト',   boss:'たそがれの カゲリ' },
+  { t:'ドラゴン',   boss:'りゅうおうの タツミ' },
+  { t:'あく',       boss:'つきよの ジン' },
+  { t:'はがね',     boss:'くろがねの ギン' },
+  { t:'こおり',     boss:'ふぶきの ユキネ' },
+  { t:'フェアリー', boss:'ほしぞらの ルナ' },
+];
+const lgUnlocked = () => S.badges.includes(GYMS.length - 1);
+const lgWins = () => (S.league && S.league.wins) || 0;
+/* かつほど すこし つよくなる */
+function lgBand() {
+  const w = lgWins();
+  return { bs: LG.bs + Math.min(60, w * 6), hp: Math.round(LG.hp * Math.min(1.4, 1 + w * 0.04)) };
+}
+/* 8にんの なかから まいかい 4にん。ひとり 2たい、おなじ ポケモンは でない。
+   よわい じゅんに ならべて、さいごが いちばん つよい。 */
+function rollLeague() {
+  const band = lgBand(), used = new Set();
+  return shuffle(LG_POOL).slice(0, 4).map(tr => {
+    const same = PK.filter(p => p.t.includes(tr.t) && !used.has(p.i));
+    let pool = [];
+    for (let width = 60; width <= 420 && pool.length < 8; width += 60) pool = same.filter(p => Math.abs(p.bs - band.bs) <= width);
+    if (pool.length < 2) pool = same.slice().sort((a, b) => Math.abs(a.bs - band.bs) - Math.abs(b.bs - band.bs)).slice(0, 8);
+    const foes = shuffle(pool).slice(0, 2);
+    foes.forEach(f => used.add(f.i));
+    return { t: tr.t, boss: tr.boss, foes };
+  }).sort((a, b) => (a.foes[0].bs + a.foes[1].bs) - (b.foes[0].bs + b.foes[1].bs));
+}
+let teamLg = null;   // してんのう の チームえらび ちゅう だけ 4にんぶんの あいてが はいる
+function openLeague() {
+  if (!lgUnlocked() || !ownedMons().length) return;
+  teamLg = rollLeague();
+  // renderTeam は GYMS[teamGi] を よむので チャンピオンを かりる（きろくには つかわない）
+  teamGi = GYMS.length - 1;
+  teamFoes = teamLg.flatMap(tr => tr.foes);
+  teamSel = (S.team || []).filter(id => S.mons[id]).slice(0, 3);
+  if (!teamSel.length) teamSel = lgAutoPick();
+  show('team'); renderTeam();
+}
+/* おまかせ：8たい ぜんぶに たいして、3たいの うち だれかが よく きく ように えらぶ */
+function lgAutoPick() {
+  const ratio = (a, d) => Math.max(0.6, Math.min(1.7, Math.sqrt(a.bs / d.bs)));
+  const eff = (p, f) => bestMult(p, f) * ratio(p, f) / Math.sqrt(Math.max(0.25, bestMult(f, p)));
+  const owned = ownedMons(), team = [];
+  while (team.length < 3 && team.length < owned.length) {
+    let best = null, bv = -1;
+    owned.forEach(p => {
+      if (team.includes(p)) return;
+      const T = team.concat([p]);
+      const v = teamFoes.reduce((a, f) => a + Math.max(...T.map(q => eff(q, f))), 0) + p.bs / 2000;
+      if (v > bv) { bv = v; best = p; }
+    });
+    team.push(best);
+  }
+  return team.map(p => p.i);
+}
+function lgTeamHint() {
+  const w = lgWins(), last = S.league.hof[S.league.hof.length - 1];
+  $('#teamTitle').textContent = 'してんのう';
+  $('#teamHint').innerHTML = `<b>4にん つづけて</b> たたかうよ。<b style="color:var(--bad)">かいふく なし</b>！`
+    + `<div class="lg-trs">${teamLg.map((tr, k) => `<div class="lg-tr" style="border-color:${tcol(tr.t)}">
+        <span class="k num">${k + 1}</span>
+        <span class="nm">${esc(tr.boss)}<br><span style="color:${tcol(tr.t)}">${tr.t}</span></span>
+        ${tr.foes.map(f => `<span class="sp">${sprHTML(f)}</span>`).join('')}</div>`).join('')}</div>`
+    + `ぜんぶの タイプを かんがえて 3たい えらぼう！`
+    + (S.gymHard ? `<br><b style="color:var(--bad)">🔥 つよい あいて</b>：HPも こうげきも もっと つよい！` : '')
+    + (w ? `<br><b style="color:var(--gold)">でんどう いり</b> ${w}かい`
+      + (last ? `・まえの チーム ${last.team.map(id => MON[id] ? `<span style="display:inline-block;width:22px;height:22px;vertical-align:middle">${sprHTML(MON[id])}</span>` : '').join('')}` : '') : '');
+}
+function lgSVG(w) {
+  const id = 'lg' + (badgeUid++);
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE07A"/><stop offset="100%" stop-color="#C98A05"/></linearGradient></defs>
+    <path d="M50 6 L88 28 L88 72 L50 94 L12 72 L12 28 Z" fill="url(#${id})" stroke="#17232B" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M28 63 L24 35 L38 47 L50 27 L62 47 L76 35 L72 63 Z" fill="#FFF" stroke="#17232B" stroke-width="4.5" stroke-linejoin="round"/>
+    <rect x="28" y="63" width="44" height="10" rx="3" fill="#FFF" stroke="#17232B" stroke-width="4.5"/>
+    <circle cx="50" cy="52" r="6" fill="${w ? '#8E5BE8' : '#8C9AA2'}" stroke="#17232B" stroke-width="3"/></svg>`;
+}
+/* ジム いちらんの さいごに だす カード */
+function lgCard() {
+  const open = lgUnlocked(), w = lgWins(), owned = ownedMons().length;
+  return `<button class="gym lg${open ? '' : ' lock'}"${open && owned ? ' data-league="1"' : ' disabled'}>
+    <span class="bdg">${lgSVG(w)}</span>
+    <span class="tx"><h4>してんのう</h4><p>${open ? '4にん つづけて たたかう・とちゅうで かいふく なし' : 'チャンピオンに かつと ちょうせん できる'}</p></span>
+    <span class="st" style="text-align:right;line-height:1.5">${!open ? '🔒'
+      : w ? `<b style="color:var(--gold)">でんどう いり</b><br><span class="num">${w}</span>かい` : 'ちょうせん'}</span></button>`;
+}
+/* startBattle が つくった B を してんのう よう に かきかえる */
+function lgSetup() {
+  const hp = Math.round(lgBand().hp * (B.hard ? GYM_HARD.hp : 1));
+  B.lg = { tr: teamLg, ti: 0, hp };
+  B.foe = teamLg[0].foes.map(p => ({ p, hp, max:hp }));
+  B.fi = 0;
+}
+function lgTitle() {
+  const ti = B.lg.ti;
+  $('#batTitle').textContent = `してんのう ${'●'.repeat(ti + 1)}${'○'.repeat(B.lg.tr.length - 1 - ti)} ${ti + 1} / ${B.lg.tr.length}`;
+}
+function lgTrBanner() {
+  const ti = B.lg.ti, tr = B.lg.tr[ti];
+  const pips = B.lg.tr.map((x, k) => `<span class="bg-dot"${k <= ti ? ` style="background:${tcol(x.t)};border-color:#17232B"` : ''}></span>`).join('');
+  return batBanner(`<div class="badgebar">${pips}</div><div class="newtag">${ti + 1} / ${B.lg.tr.length}</div>
+    <div style="display:flex;gap:8px;justify-content:center">${tr.foes.map(f => `<div style="width:min(120px,32vw);aspect-ratio:1">${sprHTML(f)}</div>`).join('')}</div>
+    <div class="big">${ti ? 'つぎは' : 'さいしょは'} してんのう<br>${tr.boss}！</div>
+    <div class="sm"><b style="color:${tcol(tr.t)}">${tr.t}</b>タイプ・${tr.foes.map(f => esc(f.n)).join('・')}</div>`, 2200);
+}
+function lgIntro() {
+  lgTitle();
+  batBanner(`<div class="art">${lgSVG(lgWins())}</div>${B.hard ? '<div class="newtag" style="background:var(--bad);color:#fff">🔥 つよい あいて</div>' : ''}
+    <div class="big">してんのう せん<br>スタート！</div>
+    <div class="sm">4にん つづけて たたかうよ。<br>とちゅうで HPは かいふく しない！</div>`, 2200)
+    .then(lgTrBanner).then(batNextQ);
+}
+/* batEnd から くる。かったら つぎの ひとへ、4にん かったら でんどう いり。 */
+function lgEnd(win, stuck) {
+  if (win && B.lg.ti < B.lg.tr.length - 1) {
+    // HP と ひんしは そのまま。あいてだけ いれかえる。
+    B.lg.ti++;
+    const hp = B.lg.hp;
+    B.foe = B.lg.tr[B.lg.ti].foes.map(p => ({ p, hp, max:hp }));
+    B.fi = 0;
+    lgTitle(); batDraw(); $('#batEff').textContent = '';
+    SFX.ok();
+    lgTrBanner().then(batNextQ);
+    return;
+  }
+  B.ended = true; clearInterval(batT);
+  const secs = Math.round((Date.now() - B.t0) / 1000), d = today();
+  const ti = B.lg.ti, tr = B.lg.tr[ti], n = B.lg.tr.length;
+  if (B.asked > 0) {
+    if (!S.days.includes(d)) S.days.push(d);
+    S.days = S.days.slice(-400);
+    S.runs.push({ d, area:'gym', lv:S.lv, asked:B.asked, right:B.right, secs, league:ti + 1, win: win ? 1 : 0 });
+    S.runs = S.runs.slice(-60);
+  }
+  const me0 = B.me[0].p;
+  // ジムと おなじく けいけんちと おだい
+  if (B.asked > 0) B.me.forEach(u => addExp(u.p.i, win ? EXP.win : EXP.lose));
+  if (win) dailyEvent('gym');
+  const lvUps = B.me.filter(u => lvOf(u.p.i) > ((B.lv0 && B.lv0[u.p.i]) || 99)).map(u => `${esc(u.p.n)}は Lv.${lvOf(u.p.i)}に なった！`);
+  const lvHTML = lvUps.length ? `<div class="lvup">${lvUps.join('<br>')}</div>` : '';
+  let body;
+  if (win) {
+    fixLeague();
+    S.league.wins++;
+    S.league.hof.push({ d, team: B.me.map(u => u.p.i), hard: B.hard ? 1 : 0 });
+    S.league.hof = S.league.hof.slice(-10);
+    // でんどう いりの ごほうび：ちずの かけらが そろう（つぎの たんけんで でんせつ）
+    S.pieces = 5;
+    body = `<div class="art" style="width:min(110px,30vw);height:min(110px,30vw)">${lgSVG(1)}</div>
+      <div class="newtag">${S.league.wins}かいめの でんどう いり${B.hard ? '（🔥）' : ''}</div>
+      <div class="big">でんどう いり！</div>
+      <div class="lg-team">${B.me.map(u => `<div class="m"><div class="ph">${sprHTML(u.p, !!S.shiny[u.p.i])}</div>${esc(u.p.n)}</div>`).join('')}</div>
+      <div class="sm">${B.right} / ${B.asked} もん せいかい<br>ちずの かけらが そろった！<br>つぎの たんけんで でんせつの ポケモンに あえるよ</div>`;
+  } else {
+    const where = `${ti + 1}にんめの ${tr.boss}まで いった！（${ti + 1} / ${n}）`;
+    body = `<div class="art">${sprHTML(me0, !!S.shiny[me0.i])}</div>
+      <div class="big">${stuck ? 'じかんぎれ…' : 'まけちゃった…'}</div>
+      <div class="sm">${where}<br>${B.right} / ${B.asked} もん せいかい<br>タイプを かんがえて もういちど ちょうせんしよう！</div>`;
+  }
+  save();
+  if (win) SFX.evo(); else SFX.ng();
+  batBanner(body + lvHTML, (win ? 5200 : 3400) + (lvUps.length ? 1200 : 0)).then(() => { show('gym'); });
 }
 
 /* ---------------------------------------------------------
