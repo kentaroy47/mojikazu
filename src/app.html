@@ -3026,7 +3026,7 @@ function batWaza() {
 /* たたかって いる ポケモンに けいけんち。レベルが あがったら HP も ふえる */
 function batExp(n) {
   const u = B.me[B.mi]; if (!u) return;
-  if (!addExp(u.p.i, n)) return;
+  if (!addExp(u.p.i, n)) return false;
   const mx = myMaxHP(u.p);
   if (u.hp > 0) u.hp += mx - u.max;
   u.max = mx;
@@ -3036,17 +3036,20 @@ function batExp(n) {
     batHP();
     replayFx($('#batLvPop'), 'show');
   }, 300);
+  return true;
 }
 /* あいてを たおした とき（ふつうの こうげき と ひっさつわざ の りょうほうで つかう） */
 function batFoeKO() {
   $('#batFoePh') && $('#batFoePh').classList.add('ko');
-  batExp(EXP.ko);
+  const me = B.me[B.mi], up = batExp(EXP.ko);
   setTimeout(() => {
     if (!B || B.ended) return;
     B.fi++;
     if (B.fi >= B.foe.length) return batEnd(true);
     batDraw(); $('#batEff').textContent = '';
-    batBanner(`<div class="art">${sprHTML(B.foe[B.fi].p)}</div><div class="big">つぎは<br>${B.foe[B.fi].p.n}だ！</div>`, 1500).then(batNextQ);
+    // レベルアップの ふきだしは この バナーで かくれるので、バナーにも かく
+    const lvHTML = up ? `<div class="lvup">${esc(me.p.n)}は Lv.${lvOf(me.p.i)}に なった！</div>` : '';
+    batBanner(`<div class="art">${sprHTML(B.foe[B.fi].p)}</div><div class="big">つぎは<br>${B.foe[B.fi].p.n}だ！</div>${lvHTML}`, up ? 2100 : 1500).then(batNextQ);
   }, 620);
 }
 /* いま だせる なかま（ひんし で なく、いま だして いない こ） */
