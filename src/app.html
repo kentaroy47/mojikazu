@@ -223,6 +223,18 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
 .tiles.words .tl{font-size:17px;min-height:46px}
 .entry.ok{background:var(--good-bg);border-color:var(--good);border-style:solid;color:var(--good)}
 .entry.ng{background:var(--bad-bg);border-color:var(--bad);border-style:solid;color:var(--bad);animation:shake .3s}
+/* てがき（すうじを ゆびや ペンで かく） */
+.pad.hw{position:relative}
+.pad.hand{grid-template-columns:1fr minmax(96px,30%);width:100%;max-width:560px;margin:0 auto}
+.pad.hand .k{min-height:0}
+.pad.hand .k.del{grid-column:2;grid-row:2}
+.pad.hand .k.act{grid-column:2;grid-row:3}
+.hw-box{grid-column:1;grid-row:2/span 2;position:relative;height:clamp(150px,30vh,300px);background:var(--surface);border:3px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;color:var(--ink);touch-action:none}
+.hw-box canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.hw-msg{position:absolute;left:0;right:0;bottom:9px;text-align:center;font-size:12.5px;color:var(--ink3);pointer-events:none;padding:0 8px}
+.hw-msg.ng{top:50%;bottom:auto;transform:translateY(-50%);font-size:clamp(16px,4.6vw,21px);color:var(--bad)}
+.hw-tog{position:absolute;top:9px;right:9px;z-index:2;background:var(--surface);border:2px solid var(--line2);border-radius:99px;padding:6px 11px;font-size:12px;box-shadow:var(--shadow)}
+.entry.bump{animation:pop .25s}
 
 .toast{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);padding:13px 28px;border-radius:99px;font-size:25px;font-weight:900;pointer-events:none;z-index:40;opacity:0;white-space:nowrap;box-shadow:0 8px 24px #0003}
 .toast.show{animation:toast 1s ease-out}
@@ -616,6 +628,7 @@ img.spr{width:100%;height:100%;object-fit:contain;display:block;image-rendering:
     <div class="log-body">
       <div class="set-list">
         <div class="set"><div class="lb">おと<small>せいかいの おとが なる</small></div><button class="sw" id="swSound" aria-pressed="true" aria-label="おと"></button></div>
+        <div class="set"><div class="lb">てがきで こたえる<small>すうじを ゆびや ペンで かいて こたえる</small></div><button class="sw" id="swHand" aria-pressed="false" aria-label="てがきで こたえる"></button></div>
         <div class="set"><div class="lb">やさしい（★）を かくす<small>かんたん すぎる ときは ★★から えらべるように</small></div><button class="sw" id="swHideEasy" aria-pressed="false" aria-label="やさしいを かくす"></button></div>
         <div class="set"><div class="lb">じつりょくに あわせる<small>にがてな もんだいを おおく、とくいな もんだいを すくなく だす</small></div><button class="sw" id="swAdapt" aria-pressed="true" aria-label="じつりょくに あわせる"></button></div>
         <div class="set"><div class="lb">1かいで であう かず<small>1たいに つき せいかい 5かい</small></div>
@@ -1766,7 +1779,7 @@ const LS_KEY = 'mojikazu.poke.v1';
 const blank = () => ({ v:3, updatedAt:0, lv:1, area:'mix', habitat:'any',
   mons:{}, chain:{}, shiny:{}, days:[], runs:[], kinds:{},
   buddy:null, bond:{}, egg:{ step:0, got:0 }, pieces:0, badges:[], team:[], gymWins:{},
-  sound:true, rounds:4, hideEasy:false, adapt:true, best:{}, gymHard:false });
+  sound:true, rounds:4, hideEasy:false, adapt:true, best:{}, gymHard:false, hand:false });
 let S = blank();
 let dbDoc = null, syncState = '';
 
@@ -1786,6 +1799,7 @@ function load() {
   if (!S.best || typeof S.best !== 'object') S.best = {};
   if (!(S.lv >= 1 && S.lv <= LV_MAX)) S.lv = 1;
   S.gymHard = !!S.gymHard;
+  S.hand = !!S.hand;
 }
 let pushT = null;
 function save() {
@@ -2025,13 +2039,8 @@ function renderQ(q, ctx) {
       <button class="k del" data-sp="del">けす</button>
       <button class="k act" data-sp="go">こたえる</button></div>`;
   } else if (q.mode === 'pad') {
-    ans.className = 'answers g1';
-    ans.innerHTML = `<div class="pad">
-      <div class="entry empty num" id="${QCTX.entry}">?</div>
-      ${[1,2,3,4,5,6,7,8,9].map(n => `<button class="k num" data-d="${n}">${n}</button>`).join('')}
-      <button class="k del" data-d="del">けす</button>
-      <button class="k num" data-d="0">0</button>
-      <button class="k act" data-d="go">こたえる</button></div>`;
+    padHand = !!S.hand;
+    renderPad();
   } else {
     const n = q.choices.length;
     const longest = Math.max(...q.choices.map(c => String(c).length));
@@ -2067,6 +2076,254 @@ function padPress(d) {
   e.textContent = entry || '?';
   e.classList.toggle('empty', !entry);
   SFX.tap();
+}
+/* ---- てがき にんしき ここから（build/check-hand.js も ここを きりだして けんさ する） ----
+   $P（てんの あつまりで くらべる ほうほう）。かいた せんを おなじ かずの てんに ならしてから、
+   おてほんの てんと ちかい もの どうしを むすんで きょりを たす。
+   てんの あつまり として くらべるので、かく じゅんばん・むき・かきはじめの ばしょに よらない。 */
+const HAND = (() => {
+  const N = 40, W = 0.2;    // W: むきの おもみ
+  // おてほん。はこは よこ 0〜60・たて 0〜100（したむきが プラス）。
+  //   x,y           … そこへ まっすぐ せんを ひく
+  //   (cx,cy,rx,ry,a0,a1) … だえんの いちぶ。かくどは ど（0=みぎ 90=した）。a0 から a1 へ すすむ
+  //   |             … ペンを はなして つぎの せん
+  const T = {
+    0: ['(30,50,27,48,-90,270)', '(30,50,21,48,-100,262)', '(30,50,27,46,-60,320)', '(31,50,24,47,-120,250)'],
+    1: ['30,0 30,100', '14,20 30,0 30,100', '18,14 32,0 30,100', '36,0 26,100'],
+    2: ['(30,28,26,26,190,380) 4,100 58,100', '(30,27,25,25,180,340) 6,100 58,100',
+        '(30,28,26,26,190,375) 8,96 (14,90,7,7,135,-225) 58,98', '(30,30,25,26,190,360) 50,52 30,74 6,100 58,100'],
+    3: ['(28,25,24,23,200,450) (28,73,26,27,-90,160)', '6,3 54,3 28,40 (30,69,26,29,-80,155)',
+        '(30,26,22,24,210,440) (30,74,24,26,-80,150)', '(28,24,25,22,190,420) 20,48 (28,73,26,27,-70,165)'],
+    4: ['30,0 4,66 58,66 | 44,30 44,100', '44,0 4,66 58,66 | 44,0 44,100',
+        '10,0 10,60 58,60 | 44,0 44,100', '40,0 4,64 58,64 | 44,22 44,100'],
+    5: ['12,2 12,44 (28,68,26,28,-125,150) | 12,2 54,2', '50,4 12,4 10,46 (30,70,24,28,-120,155)',
+        '14,2 10,42 (29,67,25,26,-130,140) | 14,2 56,4', '16,0 12,40 (30,64,24,24,-140,150) | 16,0 52,0'],
+    6: ['(52,62,44,58,-105,-180) (30,73,24,25,180,-180)', '44,2 8,62 (30,74,22,24,180,-180)',
+        '(54,58,46,54,-100,-180) (28,80,20,18,180,-180)', '(40,60,34,58,-80,-180) (30,72,24,26,170,-190)'],
+    7: ['4,4 56,4 24,100', '4,16 4,4 56,4 26,100', '4,4 56,4 24,100 | 12,52 50,52', '4,4 56,4 44,30 34,60 30,100',
+        '6,4 56,4 40,100', '6,4 56,4 42,100 | 24,50 62,50'],
+    8: ['(30,25,20,23,0,360) | (30,73,26,26,0,360)', '(30,25,20,23,-30,-270) (30,73,25,25,-90,270) (30,25,20,23,90,-30)',
+        '(32,24,16,22,0,360) | (30,72,28,28,0,360)', '(30,26,22,24,-20,-260) (30,74,24,25,-100,260)'],
+    9: ['(30,28,24,26,0,-360) 54,100', '(30,28,24,26,0,-360) 52,70 42,94 22,100',
+        '(30,30,24,28,0,360) | 54,20 54,100', '(32,24,20,22,10,-350) 50,100'],
+  };
+  function parse(src) {
+    return src.split('|').map(s => {
+      const pts = [];
+      s.trim().split(/\s+/).forEach(tk => {
+        const v = tk.replace(/[()]/g, '').split(',').map(Number);
+        if (v.length === 2) { pts.push(v); return; }
+        const [cx, cy, rx, ry, a0, a1] = v, n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 6));
+        for (let i = 0; i <= n; i++) {
+          const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180;
+          pts.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]);
+        }
+      });
+      return pts;
+    });
+  }
+  // せんの ながさに そって N こに ならす。せんと せんの あいだ（ペンを はなした ところ）は かぞえない
+  function resample(strokes) {
+    let L = 0;
+    strokes.forEach(s => { for (let i = 1; i < s.length; i++) L += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]); });
+    if (!(L > 0)) return null;
+    const I = L / (N - 1), out = [];
+    let D = 0;
+    strokes.forEach((s0, k) => {
+      if (!s0.length) return;
+      const s = s0.map(p => [p[0], p[1]]);
+      if (!out.length) out.push([s[0][0], s[0][1], k]);
+      for (let i = 1; i < s.length; i++) {
+        const d = Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
+        if (D + d >= I && d > 0) {
+          const t = (I - D) / d, q = [s[i - 1][0] + t * (s[i][0] - s[i - 1][0]), s[i - 1][1] + t * (s[i][1] - s[i - 1][1])];
+          out.push([q[0], q[1], k]); s.splice(i, 0, q); D = 0;
+        } else D += d;
+      }
+    });
+    while (out.length < N) { const s = strokes[strokes.length - 1]; out.push([s[s.length - 1][0], s[s.length - 1][1], strokes.length - 1]); }
+    return out.slice(0, N);
+  }
+  // おおきさを そろえて（たてよこ おなじ ばいりつ）、まんなかを 0,0 に
+  function norm(strokes) {
+    const p = resample(strokes); if (!p) return null;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    p.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+    const sc = Math.max(x1 - x0, y1 - y0) || 1;
+    let cx = 0, cy = 0;
+    p.forEach(q => { q[0] = (q[0] - x0) / sc; q[1] = (q[1] - y0) / sc; cx += q[0]; cy += q[1]; });
+    cx /= N; cy /= N;
+    // せんの むきも てんに もたせる。かくどを 2ばいに して、ぎゃくむきに かいても おなじに なるように
+    return p.map((q, i) => {
+      const a = p[i - 1] && p[i - 1][2] === q[2] ? p[i - 1] : q, b = p[i + 1] && p[i + 1][2] === q[2] ? p[i + 1] : q;
+      const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1;
+      return [q[0] - cx, q[1] - cy, W * (dx * dx - dy * dy) / l, W * 2 * dx * dy / l];
+    });
+  }
+  function cloudDist(a, b, start) {
+    const used = new Uint8Array(N);
+    let sum = 0, i = start;
+    do {
+      let best = -1, bd = Infinity;
+      for (let j = 0; j < N; j++) {
+        if (used[j]) continue;
+        const dx = a[i][0] - b[j][0], dy = a[i][1] - b[j][1], dc = a[i][2] - b[j][2], ds = a[i][3] - b[j][3];
+        const d = dx * dx + dy * dy + dc * dc + ds * ds;
+        if (d < bd) { bd = d; best = j; }
+      }
+      used[best] = 1;
+      sum += (1 - ((i - start + N) % N) / N) * Math.sqrt(bd);
+      i = (i + 1) % N;
+    } while (i !== start);
+    return sum;
+  }
+  function match(a, b) {
+    const step = Math.floor(Math.sqrt(N));
+    let m = Infinity;
+    for (let i = 0; i < N; i += step) m = Math.min(m, cloudDist(a, b, i), cloudDist(b, a, i));
+    return m / ((N + 1) / 2);   // てん 1こ あたりの へいきん きょり
+  }
+  let tpl = null;
+  const build = () => {
+    tpl = [];
+    Object.keys(T).forEach(d => T[d].forEach(src => tpl.push({ d: +d, p: norm(parse(src)) })));
+  };
+  const LIMIT = 0.18;   // これより とおいと「もういちど かいてね」
+  // strokes: [[[x,y],…],…]（がめんの ざひょう）。{ d:よめた すうじ か null, guess:いちばん ちかい すうじ, dist:きょり }
+  function recog(strokes) {
+    if (!tpl) build();
+    const p = norm(strokes.filter(s => s.length));
+    if (!p) return { d: null, dist: Infinity };
+    const best = {};
+    tpl.forEach(t => { const v = match(p, t.p); if (!(best[t.d] <= v)) best[t.d] = v; });
+    const rank = Object.keys(best).sort((a, b) => best[a] - best[b]);
+    const dist = best[rank[0]];
+    return { d: dist <= LIMIT ? +rank[0] : null, guess: +rank[0], dist, second: +rank[1], dist2: best[rank[1]] };
+  }
+  return { recog, parse, T, N };
+})();
+/* ---- てがき にんしき ここまで ---- */
+
+/* すうじの こたえかた。せっていで「てがき」なら かく ばしょ、そうでなければ ボタン。
+   この もんだい だけ ボタンに きりかえる ことも できる（padHand）。entry は どちらでも きょうつう */
+let padHand = false;
+const HW = { cv:null, strokes:[], cur:null, pid:null, timer:0, pen:0 };
+function renderPad() {
+  const ans = $(QCTX.ans);
+  clearTimeout(HW.timer); HW.strokes = []; HW.cur = null; HW.pid = null; HW.cv = null;
+  const ent = `<div class="entry${entry ? '' : ' empty'} num" id="${QCTX.entry}">${entry || '?'}</div>`;
+  const tog = S.hand ? `<button class="hw-tog" data-hw="tog">${padHand ? '🔢 ボタンで' : '✏️ てがきで'}</button>` : '';
+  ans.className = 'answers g1';
+  if (padHand) {
+    ans.innerHTML = `<div class="pad hw hand">${ent}${tog}
+      <div class="hw-box"><canvas></canvas><span class="hw-msg">ここに すうじを 1もじずつ かいてね</span></div>
+      <button class="k del" data-hw="del">けす</button>
+      <button class="k act" data-hw="go">こたえる</button></div>`;
+    hwSetup(ans.querySelector('.hw-box canvas'));
+    return;
+  }
+  ans.innerHTML = `<div class="pad${S.hand ? ' hw' : ''}">${ent}${tog}
+    ${[1,2,3,4,5,6,7,8,9].map(n => `<button class="k num" data-d="${n}">${n}</button>`).join('')}
+    <button class="k del" data-d="del">けす</button>
+    <button class="k num" data-d="0">0</button>
+    <button class="k act" data-d="go">こたえる</button></div>`;
+}
+function hwSetup(cv) {
+  HW.cv = cv;
+  cv.addEventListener('pointerdown', hwDown);
+  cv.addEventListener('pointermove', hwMove);
+  cv.addEventListener('pointerup', hwUp);
+  cv.addEventListener('pointercancel', hwUp);
+  // iPad の Safari で スクロール・ルーペ・ながおしメニューが でない ように
+  cv.addEventListener('touchstart', e => e.preventDefault(), { passive:false });
+  cv.addEventListener('touchmove', e => e.preventDefault(), { passive:false });
+}
+const hwLive = () => HW.cv && HW.cv.isConnected;
+function hwFit() {   // がめんの おおきさが かわって いたら キャンバスを あわせる
+  const cv = HW.cv, dpr = window.devicePixelRatio || 1;
+  const w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; hwDraw(); }
+}
+function hwDraw() {
+  const cv = HW.cv, g = cv.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.lineCap = g.lineJoin = 'round';
+  g.lineWidth = Math.max(6, Math.min(11, cv.clientHeight / 26));
+  g.strokeStyle = getComputedStyle(cv.parentNode).color;
+  HW.strokes.forEach(s => {
+    g.beginPath(); g.moveTo(s[0][0], s[0][1]);
+    if (s.length === 1) g.lineTo(s[0][0] + 0.1, s[0][1]);
+    for (let i = 1; i < s.length; i++) g.lineTo(s[i][0], s[i][1]);
+    g.stroke();
+  });
+}
+function hwMsg(txt, bad) {
+  const m = HW.cv && HW.cv.parentNode.querySelector('.hw-msg'); if (!m) return;
+  m.textContent = txt; m.className = 'hw-msg' + (bad ? ' ng' : '');
+  m.hidden = !txt;
+}
+function hwPos(e) { const r = HW.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function hwDown(e) {
+  if (!hwLive() || !QCTX || QCTX.locked() || HW.pid !== null) return;
+  // ペンで かいて いる ときは、てのひらが さわっても むしする
+  if (e.pointerType === 'touch' && Date.now() - HW.pen < 1500) return;
+  if (e.pointerType === 'pen') HW.pen = Date.now();
+  e.preventDefault();
+  HW.pid = e.pointerId;
+  try { HW.cv.setPointerCapture(e.pointerId); } catch (_) {}
+  clearTimeout(HW.timer);
+  hwFit(); hwMsg('');
+  HW.cur = [hwPos(e)]; HW.strokes.push(HW.cur);
+  hwDraw();
+}
+function hwMove(e) {
+  if (e.pointerId !== HW.pid || !HW.cur) return;
+  e.preventDefault();
+  if (e.pointerType === 'pen') HW.pen = Date.now();
+  const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
+  (evs.length ? evs : [e]).forEach(ev => HW.cur.push(hwPos(ev)));
+  hwDraw();
+}
+function hwUp(e) {
+  if (e.pointerId !== HW.pid) return;
+  HW.pid = null; HW.cur = null;
+  // ペンを はなして すこし まつ。4・5・7 など 2かくで かく すうじが あるので、1かく ごとには よまない
+  clearTimeout(HW.timer);
+  HW.timer = setTimeout(hwRead, 700);
+}
+// かいた ものを よんで entry に たす。よめたら その すうじ、よめなければ null
+function hwRead() {
+  clearTimeout(HW.timer);
+  if (!hwLive() || HW.pid !== null) return null;
+  const strokes = HW.strokes;
+  HW.strokes = []; HW.cur = null; hwDraw();
+  if (!strokes.length || !QCTX || QCTX.locked()) return null;
+  // ちょっと さわった だけ（とても ちいさい）は なにも しない
+  const xs = strokes.flat().map(p => p[0]), ys = strokes.flat().map(p => p[1]);
+  if (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) < 12) return null;
+  const r = HAND.recog(strokes);
+  if (r.d == null) { hwMsg('もういちど かいてね', true); SFX.tap(); return null; }
+  if (entry.length < 4) entry += r.d;
+  const e = document.getElementById(QCTX.entry);
+  if (e) { e.textContent = entry; e.classList.remove('empty', 'bump'); void e.offsetWidth; e.classList.add('bump'); }
+  SFX.tap();
+  return r.d;
+}
+function handPress(d) {
+  if (!QCTX || QCTX.locked() || !curQ || curQ.mode !== 'pad') return;
+  if (d === 'tog') { padHand = !padHand; renderPad(); SFX.tap(); return; }
+  if (d === 'del') {
+    if (HW.strokes.length) { clearTimeout(HW.timer); HW.strokes = []; HW.cur = null; HW.pid = null; if (hwLive()) hwDraw(); }
+    else entry = entry.slice(0, -1);
+    const e = document.getElementById(QCTX.entry);
+    if (e) { e.textContent = entry || '?'; e.classList.toggle('empty', !entry); }
+    hwMsg(''); SFX.tap(); return;
+  }
+  if (d === 'go') {
+    if (HW.strokes.length && hwRead() == null) return;   // かきかけが よめなかったら こたえない
+    if (entry) QCTX.judge(Number(entry));
+  }
 }
 function toast(txt, good, sel) {
   const t = $(sel || (QCTX && QCTX.toast) || '#toast');
@@ -2316,6 +2573,7 @@ function renderSet() {
   $('#swSound').setAttribute('aria-pressed', String(!!S.sound));
   $('#swHideEasy').setAttribute('aria-pressed', String(!!S.hideEasy));
   $('#swAdapt').setAttribute('aria-pressed', String(!!S.adapt));
+  $('#swHand').setAttribute('aria-pressed', String(!!S.hand));
   document.querySelectorAll('#lenRow .mini').forEach(b => {
     const on = +b.dataset.len === S.rounds;
     b.style.borderColor = on ? 'var(--accent)' : 'var(--line)';
@@ -2327,7 +2585,7 @@ function renderSet() {
    10. イベント
    --------------------------------------------------------- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-scr],[data-go],[data-lv],[data-c],[data-d],[data-len],[data-hab],[data-gen],[data-mon],[data-close],[data-buddy],[data-cry],[data-gym],[data-pick],[data-swopen],[data-swclose],[data-swpick],[data-ta],[data-sp],[data-lvup],[data-hard]');
+  const t = ev.target.closest('[data-scr],[data-go],[data-lv],[data-c],[data-d],[data-len],[data-hab],[data-gen],[data-mon],[data-close],[data-buddy],[data-cry],[data-gym],[data-pick],[data-swopen],[data-swclose],[data-swpick],[data-ta],[data-sp],[data-lvup],[data-hard],[data-hw]');
   if (!t) {
     if (ev.target.id === 'sheet') $('#sheet').hidden = true;
     return;
@@ -2338,6 +2596,7 @@ document.addEventListener('click', ev => {
   if (t.dataset.hab) { S.habitat = t.dataset.hab; save(); renderHome(); SFX.tap(); return; }
   if (t.dataset.len) { S.rounds = +t.dataset.len; save(); renderSet(); SFX.tap(); return; }
   if (t.dataset.d) { padPress(t.dataset.d); return; }
+  if (t.dataset.hw) { handPress(t.dataset.hw); return; }
   if (t.dataset.sp !== undefined) { spellPress(t.dataset.sp); return; }
   if (t.dataset.lvup) { S.lv = +t.dataset.lvup; save(); SFX.ok(); startRun(S.area); return; }
   if (t.dataset.hard !== undefined) { S.gymHard = !S.gymHard; save(); SFX.tap(); renderTeam(); return; }
@@ -2369,6 +2628,7 @@ $('#tileEgg').addEventListener('click', () => SFX.tap());
 $('#tilePieces').addEventListener('click', () => SFX.tap());
 $('#swSound').addEventListener('click', () => { S.sound = !S.sound; save(); renderSet(); if (S.sound) { unlockAudio(); SFX.ok(); } });
 $('#swAdapt').addEventListener('click', () => { S.adapt = !S.adapt; save(); renderSet(); SFX.tap(); });
+$('#swHand').addEventListener('click', () => { S.hand = !S.hand; save(); renderSet(); SFX.tap(); });
 $('#swHideEasy').addEventListener('click', () => {
   S.hideEasy = !S.hideEasy;
   if (S.hideEasy && S.lv < 2) S.lv = 2;
