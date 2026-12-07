@@ -23,7 +23,9 @@ vm.runInContext(head + '\n;this.G=G;this.POOL=POOL;this.makeQ=makeQ;this.KIND=KI
 const { G, POOL, KIND } = ctx;
 
 const KANJI = /[㐀-鿿]/;
-const LOOKALIKE = /[一卜才]/g;   // カタカナに にせた まちがいの せんたくし
+// めで みて くべつ できない じ（ひらがな⇔カタカナ・かんじ）。これだけ ちがう せんたくしは「おなじ こたえが 2つ」に みえる
+const SAME = { 'へ':'ヘ','べ':'ベ','ぺ':'ペ','り':'リ','一':'ー','－':'ー','卜':'ト','才':'オ','力':'カ','口':'ロ','二':'ニ','工':'エ','夕':'タ','八':'ハ' };
+const look = s => [...String(s)].map(c => SAME[c] || c).join('');
 const N = +process.argv[2] || 1500;
 let errors = 0;
 const err = (k, lv, msg, q) => { if (errors++ < 40) console.log(`NG ${k} lv${lv}: ${msg}\n   ${JSON.stringify(q).slice(0, 260)}`); };
@@ -52,12 +54,13 @@ for (const k of kinds) {
         q.answer = hits[0];
       }
       const texts = [q.text, q.sub, q.calc, ...(q.choices || []), ...(q.tiles || []), String(q.answer)].filter(Boolean).map(String);
-      if (texts.some(t => KANJI.test(t.replace(LOOKALIKE, '')))) { err(k, lv, 'かんじが ある', q); bad++; continue; }
+      if (texts.some(t => KANJI.test(t))) { err(k, lv, 'かんじが ある', q); bad++; continue; }
       if (q.kind !== k) { err(k, lv, 'kind が ちがう', q); bad++; continue; }
       if (q.mode === 'choice') {
         const u = [...new Set(q.choices)];
         if (u.length < 2 || !u.includes(q.answer)) { err(k, lv, 'こたえが せんたくしに ない', q); bad++; continue; }
         if (u.length !== q.choices.length) { err(k, lv, 'おなじ せんたくしが ある', q); }
+        if (new Set(u.map(look)).size !== u.length) { err(k, lv, 'みためが おなじ せんたくしが ある', q); bad++; continue; }
         if (lv >= 3 && u.length < 3 && !['compare'].includes(k)) { err(k, lv, '★★★いじょうで 2たく', q); }
       } else if (q.mode === 'pad') {
         if (!Number.isInteger(q.answer) || q.answer < 0 || q.answer > 9999) { err(k, lv, 'すうじの こたえが へん', q); bad++; continue; }

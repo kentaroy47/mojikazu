@@ -1461,8 +1461,8 @@ G.chouon = (lv) => {
 const KATA = [['ばなな','バナナ'],['てれび','テレビ'],['ぱん','パン'],['のーと','ノート'],['ぼたん','ボタン'],['らいおん','ライオン'],['きゃべつ','キャベツ'],['ちょこれーと','チョコレート'],['ぴあの','ピアノ'],['かめら','カメラ'],['ぷーる','プール'],['ろけっと','ロケット']];
 const k2h = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 const kataAll = lazy(() => more(KATA, (QD.kata || []).map(k => [k2h(k), k]), x => x[1]));
-/* にて いる じに 1もじ かえる。'一' '卜' '才' は「ー」「ト」「オ」に にせた かんじ（わざと まちがいに つかう）。 */
-const JIT = { 'バ':'パ','テ':'デ','レ':'ル','ビ':'ピ','パ':'バ','ノ':'ソ','ー':'一','ト':'卜','タ':'ダ','ン':'ソ','オ':'才','ャ':'ヤ','ョ':'ヨ','コ':'ユ','ピ':'ビ','メ':'ノ','プ':'ブ','ケ':'ク','ツ':'シ','ズ':'ヌ','ラ':'ヲ','ム':'ハ',
+/* にて いる じに 1もじ かえる。めで みて くべつ できない じ（かんじの「卜」「一」「才」など）は つかわない。 */
+const JIT = { 'バ':'パ','テ':'デ','レ':'ル','ビ':'ピ','パ':'バ','ノ':'ソ','ト':'ド','タ':'ダ','ン':'ソ','オ':'ホ','ャ':'ヤ','ョ':'ヨ','コ':'ユ','ピ':'ビ','メ':'ノ','プ':'ブ','ケ':'ク','ツ':'シ','ズ':'ヌ','ラ':'ヲ','ム':'ハ',
   'シ':'ツ','ソ':'ン','ジ':'シ','ュ':'ユ','ペ':'ベ','ベ':'ペ','ル':'レ','ク':'ケ','ポ':'ボ','ボ':'ポ','ッ':'ツ','ワ':'ク','チ':'テ','ヌ':'ス','ス':'ヌ','ウ':'ワ','フ':'ヲ','ロ':'コ','サ':'セ','セ':'サ','キ':'モ','モ':'キ','ア':'マ','マ':'ア','ナ':'メ','ド':'ト','ダ':'タ','ガ':'カ','カ':'ガ','ゴ':'コ','グ':'ク','ブ':'プ' };
 function jitter(s) {
   const i = rnd(s.length), ch = s[i], rep = JIT[ch];
@@ -1609,11 +1609,7 @@ G.shiri = (lv) => {
   const bad = shuffle(W.filter(x => x[0] !== last && x !== w)).slice(0, 3);
   return { kind:'shiri', mode:'choice', text:`「${w}」の つぎに つづくのは？`, big:true, choices: shuffle([pick(good), ...bad]), answer:null, _ans:last };
 };
-const ONSUU = ['らっぱ','きって','でんしゃ','がっこう','きゅうしょく','おかあさん','とけい','じてんしゃ','ちょうちょ','しんかんせん','ぼうし','こおり','せんせい','ねこ','ひこうき','きっぷ'];
-const moraCount = w => [...w].filter(c => !'ゃゅょャュョァィゥェォぁぃぅぇぉ'.includes(c)).length;
-const onsuuHard = lazy(() => more(ONSUU, (QD.youon || []).concat(QD.sokuon || [], (QD.kata || []).filter(k => /[ーッャュョ]/.test(k)))));
-G.onsuu = (lv) => { const w = pick(lv >= 3 ? onsuuHard() : ONSUU);
-  return { kind:'onsuu', mode:'pad', text:`「${w}」は なんおん？`, sub:'ちいさい「ゃゅょ」は まえの じと あわせて 1おん', answer: moraCount(w) }; };
+// 「なんおん？」は こたえの かぞえかたが こどもの かんかくと あわないので とりのぞいた
 const TSUKURI = ['さかな','くるま','たいこ','みかん','ひこうき','えんぴつ','ともだち','たまご','くつした','ほたる','きつね','たぬき','すいか','からす','めがね'];
 const nounsAll = lazy(() => more(TSUKURI.concat(SHIRI_WORDS), QD.nouns));
 G.tsukuri = (lv) => {
@@ -1802,10 +1798,10 @@ const POOL = {
     4:['add10','sub10','addC','subB','three','tens','compare','order','fun5','jikan','word','onegai','make10','ana','okane','kuku','nagasa','graph'],
   },
   kokugo: {
-    1:['dakuon','kata','nakama','onsuu','shiri','hantai','aiueo','jinanbanme','onomato','nazonazo'],
-    2:['dakuon','youon','sokuon','chouon','kata','nakama','hantai','joshi','shiri','onsuu','aiueo','jinanbanme','onomato','nazonazo','kutouten','katakanago'],
-    3:['dakuon','youon','sokuon','chouon','kata','nakama','hantai','joshi','kazoe','tsukuri','onsuu','shiri','kutouten','katakanago','bunzukuri','jinanbanme','nazonazo','onomato','aiueo'],
-    4:['katakaki','teinei','shugo','imi','kata','youon','sokuon','chouon','joshi','kazoe','tsukuri','onsuu','shiri','bunzukuri','aiueo','nazonazo','katakanago','hantai','nakama','onomato','kutouten','dakuon'],
+    1:['dakuon','kata','nakama','shiri','hantai','aiueo','jinanbanme','onomato','nazonazo'],
+    2:['dakuon','youon','sokuon','chouon','kata','nakama','hantai','joshi','shiri','aiueo','jinanbanme','onomato','nazonazo','kutouten','katakanago'],
+    3:['dakuon','youon','sokuon','chouon','kata','nakama','hantai','joshi','kazoe','tsukuri','shiri','kutouten','katakanago','bunzukuri','jinanbanme','nazonazo','onomato','aiueo'],
+    4:['katakaki','teinei','shugo','imi','kata','youon','sokuon','chouon','joshi','kazoe','tsukuri','shiri','bunzukuri','aiueo','nazonazo','katakanago','hantai','nakama','onomato','kutouten','dakuon'],
   },
 };
 const LV_MAX = 4;
@@ -1994,10 +1990,10 @@ function dailyEnsure() {
   const d = today();
   if (!S.daily || S.daily.d !== d || !Array.isArray(S.daily.m) || S.daily.m.length !== 3) { S.daily = dailyMake(d); save(); }
   // ★を かえて その しゅるいが でない レベルに なったら、まだ てを つけて いない おだいだけ えらびなおす
-  const km = S.daily.m.find(m => m.t === 'kind' && !m.done && !m.p);
+  const km = S.daily.m.find(m => m.t === 'kind' && !m.done && (!m.p || !G[m.k]));
   if (km && !poolFor('mix', S.lv).includes(km.k)) {
     const pool = uniq(poolFor('mix', S.lv));
-    km.k = pool[(d.length + S.lv + pool.length) % pool.length];
+    km.k = pool[(d.length + S.lv + pool.length) % pool.length]; km.p = 0;
     save();
   }
   return S.daily;
